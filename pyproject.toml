@@ -13,7 +13,7 @@ classifiers = [
 dependencies = [
     "Red-DiscordBot>=3.5.24,<4",
     "dronefly-discord==0.2.4.dev3",
-    "dronefly-miner>=0.2.0",
+    "dronefly-miner>=0.2.1.dev1",
     "ebird-api>=3.0.6,<4",
     "filelock>=3.13.3,<4",
     "timeago>=1.0.15,<2",
