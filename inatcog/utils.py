@@ -253,3 +253,26 @@ async def get_hub_server(
             None,
         )
     return hub_server
+
+
+async def find_guild_member_by_inat_id(
+    cog_or_ctx: Union[commands.Cog, commands.Context],
+    guild: Optional[discord.Guild],
+    inat_user_id: int,
+) -> Optional[discord.Member]:
+    """Return the guild Member linked to `inat_user_id` if visible in `guild`."""
+    if not guild:
+        return None
+    cog = get_cog(cog_or_ctx)
+    all_users = await cog.config.all_users()
+    for discord_id, data in all_users.items():
+        if data.get("inat_user_id") != inat_user_id:
+            continue
+        member = guild.get_member(int(discord_id))
+        if not member:
+            continue
+        known_in = data.get("known_in") or []
+        known_all = bool(data.get("known_all"))
+        if guild.id in known_in or known_all:
+            return member
+    return None

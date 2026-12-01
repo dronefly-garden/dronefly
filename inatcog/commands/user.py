@@ -4,16 +4,18 @@ import asyncio
 import contextlib
 from datetime import datetime
 import re
-from typing import Union
+from typing import Optional, Union
 
 import discord
 from discord.ext.commands import MemberConverter as DiscordMemberConverter, CommandError
-from dronefly.core.formatters.generic import (
+from dronefly.core.formatters import (
     format_user_link,
     format_user_name,
     format_user_url,
+    UserFormatter,
 )
 from dronefly.core.parsers.url import PAT_USER_LINK
+from dronefly.core.query import build_user_profile
 from dronefly.discord.embeds import make_embed
 from pyinaturalist.models import User
 from redbot.core import checks, commands
@@ -25,25 +27,74 @@ from ..checks import can_manage_users, known_inat_user
 from ..common import DEQUOTE, grouper
 from ..converters.base import (
     MemberConverter,
-    QuotedContextMemberConverter,
     NaturalQueryConverter,
 )
 from ..embeds.common import apologize
 from ..embeds.inat import INatEmbeds
 from ..interfaces import MixinMeta
 from ..projects import UserProject
-from ..utils import cache_busting_id, get_valid_user_config
+from ..users import get_inat_user
+from ..utils import cache_busting_id, get_valid_user_config, use_client
+
+from ..utils import find_guild_member_by_inat_id
+from ..workspace import ContextWorkspace
 
 
 class CommandsUser(INatEmbeds, MixinMeta):
     """Mixin providing user command group."""
 
+    async def _build_lookup_workspace(
+        self,
+        ctx,
+        member: Optional[discord.Member],
+    ) -> ContextWorkspace:
+        """Build a ContextWorkspace scoped to the queried user and guild."""
+        target_discord_user = member or ctx.author
+        workspace = ContextWorkspace(ctx, discord_user=target_discord_user)
+        if ctx.guild:
+            guild_events = await self.config.guild(ctx.guild).event_projects()
+            workspace.event_projects = (
+                guild_events
+                if guild_events
+                else {"ever": {"project_id": 0, "main": True}}
+            )
+        return workspace
+
+    async def make_user_embed(
+        self,
+        ctx,
+        member: Optional[discord.Member],
+        inat_user,
+        workspace: ContextWorkspace,
+    ):
+        """Make an embed for user including user stats via UserFormatter."""
+        profile = await build_user_profile(
+            ctx.inat_client,
+            inat_user,
+            workspace,
+        )
+        formatter = UserFormatter(profile, with_link=False)
+        embed_dict = formatter.format_embed_dict(
+            description_prefix=f"{member.mention} is " if member else "",
+        )
+
+        embed = make_embed()
+        hydrated = discord.Embed.from_dict(embed_dict)
+        embed.description = hydrated.description
+        for field in hydrated.fields:
+            embed.add_field(name=field.name, value=field.value, inline=field.inline)
+        return embed
+
     @commands.hybrid_group(aliases=["who"], fallback="show")
     @checks.bot_has_permissions(embed_links=True)
-    async def user(self, ctx, *, who: QuotedContextMemberConverter):
+    @use_client
+    async def user(self, ctx, *, who: Optional[str] = None):
         """Show user if their iNat id is known.
 
         `Aliases: [p]me, [p]who`
+
+        Matches a server member (by mention, Discord ID, username, or nickname)
+        or an iNaturalist user (by numeric user ID or login name).
 
         First characters of the nickname or username are matched provided that user is cached by the server (e.g. if they were recently active).
         Otherwise, the nickname or username must be exact.
@@ -61,20 +112,29 @@ class CommandsUser(INatEmbeds, MixinMeta):
           May match syntheticbee by their nickname if they spoke recently.
         `[p]user syn`
           May match syntheticbee by their username if they spoke recently.
+        `[p]user benarmstrong`
+          Matches the iNaturalist user `benarmstrong` directly.
 
         If the server has defined any event_projects, then observations, species, & leaf taxa stats for each project are shown.
         Leaf taxa are explained here:
         https://www.inaturalist.org/pages/how_inaturalist_counts_taxa
         """  # noqa: E501
-        if not (ctx.guild or (ctx.author == who.member)):
-            return
-
         error_msg = None
-        member = who.member
         async with ctx.typing():
             try:
-                user = await self.user_table.get_user(member, refresh_cache=True)
-                embed = await self.make_user_embed(ctx, member, user)
+                probe_workspace = ContextWorkspace(ctx)
+                inat_ref, member = await probe_workspace.resolve_user_context(
+                    who, anywhere=True
+                )
+
+                inat_user = await get_inat_user(ctx, str(inat_ref))
+                if member is None and ctx.guild:
+                    member = await find_guild_member_by_inat_id(
+                        self, ctx.guild, inat_user.id
+                    )
+
+                workspace = await self._build_lookup_workspace(ctx, member)
+                embed = await self.make_user_embed(ctx, member, inat_user, workspace)
                 await ctx.send(embed=embed)
             except LookupError as err:
                 error_msg = str(err)
@@ -85,8 +145,7 @@ class CommandsUser(INatEmbeds, MixinMeta):
     @checks.bot_has_permissions(embed_links=True)
     async def user_me(self, ctx):  # pylint: disable=invalid-name
         """Show your iNat info & stats for this server."""
-        member = await MemberConverter.convert(ctx, "me")
-        await self.user(ctx, who=member)
+        await self.user(ctx, who="me")
 
     @user.command(name="add_id")
     @checks.is_owner()

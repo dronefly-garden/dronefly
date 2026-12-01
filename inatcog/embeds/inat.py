@@ -16,7 +16,6 @@ from dronefly.core.formatters.constants import WWW_BASE_URL
 from dronefly.core.formatters.generic import (
     format_taxon_name,
     format_taxon_names,
-    format_user_link,
     ObservationFormatter,
     QualifiedTaxonFormatter,
     TaxonFormatter,
@@ -66,7 +65,7 @@ from ..taxa import (
     TAXON_IDBY_HEADER_PAT,
 )
 from ..users import get_inat_user
-from ..utils import get_lang, has_valid_user_config
+from ..utils import get_lang
 
 logger = logging.getLogger("red.dronefly." + __name__)
 
@@ -1021,76 +1020,6 @@ class INatEmbeds(MixinMeta):
                     (project_id, abbrev, emoji, obs_stats, spp_stats, taxa_stats)
                 )
         return stats
-
-    async def make_user_embed(self, ctx, member, user):
-        """Make an embed for user including user stats."""
-        description = f"{member.mention} is {format_user_link(user)}"
-        if ctx.guild:
-            event_projects = await self.config.guild(ctx.guild).event_projects() or {}
-            main_projects = {
-                event_project: event_projects[event_project]
-                for event_project in event_projects
-                if event_projects[event_project].get("main")
-            }
-            # The "master project" for the server is hardcoded to be the event
-            # project with the abbrev "ever"
-            # - if it is defined and has a custom emoji set, use that
-            # - otherwise, fall back to :white_check_mark: to indicate a
-            #   mod-added member in this server
-            master_project = main_projects.get("ever")
-            master_project_emoji = (
-                master_project and master_project.get("emoji")
-            ) or ":white_check_mark:"
-            if master_project_emoji and await has_valid_user_config(
-                self, member, False
-            ):
-                description += f" {master_project_emoji}"
-        embed = make_embed()
-        project_stats = await self.get_user_server_projects_stats(ctx, user)
-        for (
-            project_id,
-            abbrev,
-            emoji,
-            obs_stats,
-            spp_stats,
-            taxa_stats,
-        ) in project_stats:
-            obs_count, _obs_rank = obs_stats
-            spp_count, _spp_rank = spp_stats
-            taxa_count, _taxa_rank = taxa_stats
-            obs_args = {"user_id": user.id}
-            if int(project_id):
-                obs_args["project_id"] = project_id
-            obs_url = obs_url_from_v1(
-                {**obs_args, "view": "observations", "verifiable": "any"}
-            )
-            spp_url = obs_url_from_v1(
-                {**obs_args, "view": "species", "verifiable": "any", "hrank": "species"}
-            )
-            taxa_url = obs_url_from_v1(
-                {**obs_args, "view": "species", "verifiable": "any"}
-            )
-            fmt = (
-                f"[{obs_count:,}]({obs_url}) / [{spp_count:,}]({spp_url}) / "
-                f"[{taxa_count:,}]({taxa_url})"
-            )
-            embed.add_field(
-                name=f"Obs / Spp / Leaf taxa ({abbrev})", value=fmt, inline=True
-            )
-        embed.description = description
-        ids = user.identifications_count
-        url = f"[{ids:,}]({WWW_BASE_URL}/identifications?user_id={user.id})"
-        embed.add_field(name="Ids", value=url, inline=True)
-        try:
-            annotations = user.annotated_observations_count
-        except AttributeError:
-            annotations = 0
-        url = (
-            f"[{annotations:,}]({WWW_BASE_URL}/observations"
-            f"?annotation_user_id={user.id}&place_id=any&verifiable=any)"
-        )
-        embed.add_field(name="Annotations", value=url, inline=True)
-        return embed
 
     async def make_stats_embed(self, member, user, project):
         """Make an embed for user showing stats for a project."""
