@@ -1,9 +1,9 @@
 [project]
 name = "dronefly"
-version = "0.6.dev2"
+version = "0.6.dev3"
 description = "Chat platform software for naturalist-related sites"
 authors = [{ name = "Ben Armstrong", email = "synrg@debian.org" }]
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.11.5,<3.12"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
 classifiers = [
@@ -12,10 +12,10 @@ classifiers = [
 ]
 dependencies = [
     "Red-DiscordBot>=3.5.24,<4",
-    "dronefly-discord==0.2.4.dev3",
+    "dronefly-discord==0.2.4.dev4",
     "dronefly-miner>=0.2.1.dev1",
     "ebird-api>=3.0.6,<4",
-    "filelock>=3.13.3,<4",
+    "filelock>=4.3.2,<5",
     "timeago>=1.0.15,<2",
     "aiolimiter>=1.0.0,<2",
     "aiohttp-retry>=2.4.5,<3",

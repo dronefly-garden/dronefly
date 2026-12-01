@@ -1,13 +1,10 @@
 version = 1
 revision = 3
-requires-python = "==3.11.*"
+requires-python = ">=3.11.5, <3.12"
 resolution-markers = [
-    "python_full_version >= '3.11.5' and sys_platform == 'win32'",
-    "python_full_version < '3.11.5' and sys_platform == 'win32'",
-    "python_full_version >= '3.11.5' and sys_platform == 'emscripten'",
-    "python_full_version < '3.11.5' and sys_platform == 'emscripten'",
-    "python_full_version >= '3.11.5' and sys_platform != 'emscripten' and sys_platform != 'win32'",
-    "python_full_version < '3.11.5' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "sys_platform == 'win32'",
+    "sys_platform == 'emscripten'",
+    "sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
 [options]
@@ -161,8 +158,7 @@ name = "beautifulsoup4"
 version = "4.15.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "soupsieve", version = "2.10", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11.5'" },
-    { name = "soupsieve", version = "4.1.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11.5'" },
+    { name = "soupsieve" },
     { name = "typing-extensions" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/43/65/318323f98dbee45d42dff61d8f047181bc6f2268a9068cfad035a46be5af/beautifulsoup4-4.15.0.tar.gz", hash = "sha256:288e3ca7d54b06f2ac191970bc275c1939cb46d450b255bf6718b04aa37ab4f7", size = 632571, upload-time = "2026-06-07T16:44:20.453Z" }
@@ -461,7 +457,7 @@ wheels = [
 
 [[package]]
 name = "dronefly"
-version = "0.6.dev2"
+version = "0.6.dev3"
 source = { virtual = "." }
 dependencies = [
     { name = "aiohttp-retry" },
@@ -489,10 +485,10 @@ dev = [
 requires-dist = [
     { name = "aiohttp-retry", specifier = ">=2.4.5,<3" },
     { name = "aiolimiter", specifier = ">=1.0.0,<2" },
-    { name = "dronefly-discord", specifier = "==0.2.4.dev3" },
+    { name = "dronefly-discord", specifier = "==0.2.4.dev4" },
     { name = "dronefly-miner", specifier = ">=0.2.1.dev1" },
     { name = "ebird-api", specifier = ">=3.0.6,<4" },
-    { name = "filelock", specifier = ">=3.13.3,<4" },
+    { name = "filelock", specifier = ">=4.3.2,<5" },
     { name = "red-discordbot", specifier = ">=3.5.24,<4" },
     { name = "timeago", specifier = ">=1.0.15,<2" },
 ]
@@ -510,7 +506,7 @@ dev = [
 
 [[package]]
 name = "dronefly-core"
-version = "0.5.4.dev3"
+version = "0.5.4.dev4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "dateparser" },
@@ -518,16 +514,19 @@ dependencies = [
     { name = "html2markdown" },
     { name = "inflect" },
     { name = "pyinaturalist" },
+    { name = "requests" },
     { name = "rich" },
+    { name = "soupsieve" },
+    { name = "tomlkit" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/29/a2/f665432fb7b218d95770577c6e3b21c23d02f912d59a464c205edf595b7e/dronefly_core-0.5.4.dev3.tar.gz", hash = "sha256:af46198fb55a47dc8ff3a132b6096b48a78ddaa031b5419772d6ec005d4d1ce8", size = 55914, upload-time = "2026-11-28T08:27:29.047Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ff/b4/2270578a67002964c19e1519dac0122db722e024ca2dd28614807b24bc47/dronefly_core-0.5.4.dev4.tar.gz", hash = "sha256:fb52856d21b5b47643bfef24dafd66037f214545522d42fab93fdefb36772377", size = 56001, upload-time = "2026-12-01T09:33:09.924Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b7/47/1d4aabd000ac702549e6aba61b5b944eb23e791acec4d7967a4adf3dd6cb/dronefly_core-0.5.4.dev3-py3-none-any.whl", hash = "sha256:08cb156f1ae64790e2e9876e366582f1f4a9f255616e0af065689ce3f3e40982", size = 70830, upload-time = "2026-11-28T08:27:28.01Z" },
+    { url = "https://files.pythonhosted.org/packages/40/c9/835e2e87f3a647cbb5eb420cfb406a7e6617f7d2b8098ebd988bc668e0a4/dronefly_core-0.5.4.dev4-py3-none-any.whl", hash = "sha256:05854d7e88c35a9890f37d5e165a8f9081b219e296c00e21c9704966491417e8", size = 70869, upload-time = "2026-12-01T09:33:08.933Z" },
 ]
 
 [[package]]
 name = "dronefly-discord"
-version = "0.2.4.dev3"
+version = "0.2.4.dev4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "discord-py" },
@@ -535,9 +534,9 @@ dependencies = [
     { name = "inflect" },
     { name = "pyinaturalist" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a9/25/0022dea7e0a935b219009c1f71dbecae2c43ebfa6557622401daffebcf3b/dronefly_discord-0.2.4.dev3.tar.gz", hash = "sha256:c09766bacda73c26f88d08f6da5a5d7379d38f7033b3e1c36c2d9204852c02b7", size = 11397, upload-time = "2026-11-28T08:29:43.617Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b8/58/c45d39f7951ee4439ebc476def7dfe6bad263fc40b7961003386c54b5d0b/dronefly_discord-0.2.4.dev4.tar.gz", hash = "sha256:a4a64329607a14dee02545970e69b343eee28af6869afd818a104714ded10053", size = 11394, upload-time = "2026-12-01T09:34:27.751Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/42/22/dec082a015d9f63905ca1f270e7da6108fa6653b69e5b2f0b148f2d3ca6e/dronefly_discord-0.2.4.dev3-py3-none-any.whl", hash = "sha256:9bc108a7ab40c5a2fdced74d83fb9a7a784daaece1cdd91d1ae379b178ebdcd5", size = 12774, upload-time = "2026-11-28T08:29:42.737Z" },
+    { url = "https://files.pythonhosted.org/packages/0d/1a/466d6b0d01ba893c69d89dd3b0901571928c09520b439652d62444a2ba31/dronefly_discord-0.2.4.dev4-py3-none-any.whl", hash = "sha256:fe7905724c867c20bceddf9971b8f1af86116fd6781f46f7df91ef9bda666a38", size = 12777, upload-time = "2026-12-01T09:34:26.769Z" },
 ]
 
 [[package]]
@@ -597,11 +596,11 @@ wheels = [
 
 [[package]]
 name = "filelock"
-version = "3.32.7"
+version = "4.3.2"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/0f/59/e19834834cb01a32febfbb0f8a23a9088088f5d45991824ff2bc3b5e8acb/filelock-3.32.7.tar.gz", hash = "sha256:37b8a3d9811b0f9aef7e5ec5c71bb320de52df51e6ca9bcd6f5ad81187660da7", size = 225154, upload-time = "2026-09-16T00:24:20.907Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b2/de/99f4266dc2b97503fe35af46d4bf54ea4d434bc322992103145c9de7da95/filelock-4.3.2.tar.gz", hash = "sha256:4f0a21c70447782453c06bb20a9863ee385ead1abaef22049af79289496851b3", size = 744182, upload-time = "2026-11-27T22:58:32.45Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/15/df/31098c5aeb4d966b553641472bd55fcf5fdfac953549894b8a765ba44e91/filelock-3.32.7-py3-none-any.whl", hash = "sha256:65ff0d0190ea42038b32bda4b77834fb05be2cad4c5b9b01aa4dfb3614536e52", size = 100157, upload-time = "2026-09-16T00:24:19.543Z" },
+    { url = "https://files.pythonhosted.org/packages/d7/4f/6429bb372197194e65bb33885cd112c7008c2b9cf7496285874aa274e506/filelock-4.3.2-py3-none-any.whl", hash = "sha256:02a8801bc6b2a80921bf3d7895c63084d53bae2a3c86783adce5ae2b89a1825b", size = 244905, upload-time = "2026-11-27T22:58:31.01Z" },
 ]
 
 [[package]]
@@ -1608,27 +1607,8 @@ wheels = [
 
 [[package]]
 name = "soupsieve"
-version = "2.10"
-source = { registry = "https://pypi.org/simple" }
-resolution-markers = [
-    "python_full_version < '3.11.5' and sys_platform == 'win32'",
-    "python_full_version < '3.11.5' and sys_platform == 'emscripten'",
-    "python_full_version < '3.11.5' and sys_platform != 'emscripten' and sys_platform != 'win32'",
-]
-sdist = { url = "https://files.pythonhosted.org/packages/71/c3/1b817965ac12dc002d7c9cd7dfffdd7d4fbf9b45763ef2ffe7b86ee94670/soupsieve-2.10.tar.gz", hash = "sha256:49e9380d7d2905463583bafe285e818c7366a9ed7b3aee221c1ac79c905d8bc0", size = 124337, upload-time = "2026-09-24T02:36:35.048Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/66/87/5ed59e1d0290564e2027ed066c52b059892c4637741337fc0967183c8d4d/soupsieve-2.10-py3-none-any.whl", hash = "sha256:8596eb8967d744174820280fa62b4542a2e955bfaccca73ed8a13c6eb8e9b502", size = 38019, upload-time = "2026-09-24T02:36:33.709Z" },
-]
-
-[[package]]
-name = "soupsieve"
 version = "4.1.3"
 source = { registry = "https://pypi.org/simple" }
-resolution-markers = [
-    "python_full_version >= '3.11.5' and sys_platform == 'win32'",
-    "python_full_version >= '3.11.5' and sys_platform == 'emscripten'",
-    "python_full_version >= '3.11.5' and sys_platform != 'emscripten' and sys_platform != 'win32'",
-]
 sdist = { url = "https://files.pythonhosted.org/packages/82/77/d59ca6aa338bdd8d880234d15b7c466cb176e44502899a9df81ba2e13cd0/soupsieve-4.1.3.tar.gz", hash = "sha256:13f70186c8f40bf8d0ff7bbab09a18fb149600b465269207b5e5b588f55fda08", size = 181564, upload-time = "2026-11-20T12:58:27.613Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f6/f7/be207468cac6ad79389f36cf1fce4f2836960df91659979ec486c727bb2e/soupsieve-4.1.3-py3-none-any.whl", hash = "sha256:7a390d1a57d1ab7bb228531e9b8a750a5ebf87db774e0ef6faeeac057d22a5bf", size = 59792, upload-time = "2026-11-20T12:58:26.459Z" },
