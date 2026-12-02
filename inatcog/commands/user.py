@@ -145,7 +145,7 @@ class CommandsUser(INatEmbeds, MixinMeta):
     @checks.bot_has_permissions(embed_links=True)
     async def user_me(self, ctx):  # pylint: disable=invalid-name
         """Show your iNat info & stats for this server."""
-        await self.user(ctx, who="me")
+        await self.user(ctx)
 
     @user.command(name="add_id")
     @checks.is_owner()

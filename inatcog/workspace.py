@@ -5,7 +5,7 @@ from typing import Optional, Union
 from discord import Member, User
 from redbot.core.commands import BadArgument, Context
 
-from dronefly.core.models import BaseWorkspace
+from dronefly.core.models import Workspace
 
 from .common import DEQUOTE
 from .converters.base import QuotedContextMemberConverter
@@ -23,15 +23,42 @@ LOWEST_DISCORD_ID = 10**16
 logger = logging.getLogger("red.dronefly." + __name__)
 
 
-class ContextWorkspace(BaseWorkspace):
+class ContextWorkspace(Workspace):
     """Config for the current context."""
 
     def __init__(
-        self, ctx: Context, discord_user: Optional[Union[Member, User]] = None
+        self,
+        ctx: Context,
+        discord_user: Optional[Union[Member, User]] = None,
+        *,
+        event_projects: Optional[dict[str, dict]] = None,
     ):
+        super().__init__(event_projects=event_projects or {})
         self.ctx = ctx
         self.cog = get_cog(ctx)
         self.discord_user = discord_user or self.ctx.author
+
+    @classmethod
+    async def from_context(
+        cls, ctx: Context, discord_user: Optional[Union[Member, User]] = None
+    ) -> "ContextWorkspace":
+        """Build a ContextWorkspace populated with guild/hub event_projects."""
+        workspace = cls(ctx, discord_user=discord_user)
+        guild = ctx.guild or await get_home_server(
+            workspace.cog, discord_user or ctx.author
+        )
+        if guild:
+            guild_cfg = workspace.cog.config.guild(guild)
+            event_projects = await guild_cfg.event_projects()
+            if not event_projects:
+                hub = await get_hub_server(workspace.cog, guild)
+                if hub:
+                    event_projects = await workspace.cog.config.guild(
+                        hub
+                    ).event_projects()
+            if event_projects:
+                workspace.event_projects = event_projects
+        return workspace
 
     async def _try_quoted_context_member(self, raw: str) -> Optional[Member]:
         """Attempt QuotedContextMemberConverter; return None if not a matched member."""
@@ -129,6 +156,26 @@ class ContextWorkspace(BaseWorkspace):
             guild_member = await find_guild_member_by_inat_id(self.cog, guild, inat_ref)
 
         return inat_ref, guild_member
+
+    async def user(self, name_or_id: Union[str, int]) -> Optional[dict]:
+        """Return Dronefly user record for name_or_id if configured in context."""
+        try:
+            inat_ref, guild_member = await self.resolve_user_context(name_or_id)
+        except LookupError:
+            return None
+        record: dict = {"inat_user_id": inat_ref}
+        target = guild_member or (
+            name_or_id if isinstance(name_or_id, (Member, User)) else None
+        )
+        if target:
+            try:
+                user_cfg = await get_valid_user_config(self.cog, target, anywhere=True)
+                home_id = await user_cfg.home()
+                if home_id:
+                    record["inat_place_id"] = home_id
+            except LookupError:
+                pass
+        return record
 
     async def user_id(
         self, user: Union[Member, User, str, int], anywhere: bool = True
