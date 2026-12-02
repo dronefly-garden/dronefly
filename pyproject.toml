@@ -12,7 +12,7 @@ classifiers = [
 ]
 dependencies = [
     "Red-DiscordBot>=3.5.24,<4",
-    "dronefly-discord==0.2.4.dev4",
+    "dronefly-discord==0.2.4.dev5",
     "dronefly-miner>=0.2.1.dev1",
     "ebird-api>=3.0.6,<4",
     "filelock>=4.3.2,<5",
@@ -56,6 +56,8 @@ prerelease = "allow"
 default-groups = "all"
 
 [tool.uv.sources]
+dronefly-discord = { path = "../dronefly-discord", editable = true }
+dronefly-core = { path = "../dronefly-core", editable = true }
 dronefly = { workspace = true }
 
 [build-system]
