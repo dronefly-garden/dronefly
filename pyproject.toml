@@ -56,8 +56,6 @@ prerelease = "allow"
 default-groups = "all"
 
 [tool.uv.sources]
-dronefly-discord = { path = "../dronefly-discord", editable = true }
-dronefly-core = { path = "../dronefly-core", editable = true }
 dronefly = { workspace = true }
 
 [build-system]
