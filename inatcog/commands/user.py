@@ -14,6 +14,7 @@ from dronefly.core.formatters import (
     format_user_url,
     UserFormatter,
 )
+from dronefly.core.models.project import UserProject
 from dronefly.core.parsers.url import PAT_USER_LINK
 from dronefly.core.query import build_user_profile
 from dronefly.discord.embeds import make_embed
@@ -32,7 +33,6 @@ from ..converters.base import (
 from ..embeds.common import apologize
 from ..embeds.inat import INatEmbeds
 from ..interfaces import MixinMeta
-from ..projects import UserProject
 from ..users import get_inat_user
 from ..utils import cache_busting_id, get_valid_user_config, use_client
 
@@ -66,12 +66,15 @@ class CommandsUser(INatEmbeds, MixinMeta):
         member: Optional[discord.Member],
         inat_user,
         workspace: ContextWorkspace,
+        *,
+        user_ref: Optional[Union[str, int]] = None,
     ):
         """Make an embed for user including user stats via UserFormatter."""
         profile = await build_user_profile(
             ctx.inat_client,
             inat_user,
             workspace,
+            user_ref=user_ref,
         )
         formatter = UserFormatter(profile, with_link=False)
         embed_dict = formatter.format_embed_dict(
@@ -134,7 +137,14 @@ class CommandsUser(INatEmbeds, MixinMeta):
                     )
 
                 workspace = await self._build_lookup_workspace(ctx, member)
-                embed = await self.make_user_embed(ctx, member, inat_user, workspace)
+                user_ref = member.id if member is not None else None
+                embed = await self.make_user_embed(
+                    ctx,
+                    member,
+                    inat_user,
+                    workspace,
+                    user_ref=user_ref,
+                )
                 await ctx.send(embed=embed)
             except LookupError as err:
                 error_msg = str(err)

@@ -21,6 +21,7 @@ from dronefly.core.formatters.generic import (
     TaxonFormatter,
 )
 from dronefly.core.utils import obs_url_from_v1
+from dronefly.core.models.project import UserProject
 from dronefly.core.parsers.constants import GROUP_TAXON_IDS, taxon_group_members
 from dronefly.core.parsers.url import (
     MARKDOWN_LINK,
@@ -50,7 +51,6 @@ from ..embeds.common import (
 )
 from ..interfaces import MixinMeta
 from ..maps import INatMapURL
-from ..projects import UserProject
 from ..taxa import (
     format_place_taxon_counts,
     format_user_taxon_counts,

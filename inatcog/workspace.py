@@ -30,10 +30,8 @@ class ContextWorkspace(Workspace):
         self,
         ctx: Context,
         discord_user: Optional[Union[Member, User]] = None,
-        *,
-        event_projects: Optional[dict[str, dict]] = None,
     ):
-        super().__init__(event_projects=event_projects or {})
+        super().__init__()
         self.ctx = ctx
         self.cog = get_cog(ctx)
         self.discord_user = discord_user or self.ctx.author
@@ -176,6 +174,30 @@ class ContextWorkspace(Workspace):
             except LookupError:
                 pass
         return record
+
+    async def get_event_projects(self) -> dict[str, dict]:
+        """Return configured event projects for the current guild or hub server."""
+        guild = self.ctx.guild or await get_home_server(self.cog, self.discord_user)
+        if not guild:
+            return {}
+        event_projects = await self.cog.config.guild(guild).event_projects()
+        if not event_projects:
+            hub_server = await get_hub_server(self.cog, guild)
+            if hub_server:
+                event_projects = await self.cog.config.guild(
+                    hub_server
+                ).event_projects()
+        return event_projects or {}
+
+    async def is_member(self, user: Union[str, int]) -> bool:
+        """Return True if user resolves to a registered member in the current guild."""
+        if not self.ctx.guild:
+            return False
+        try:
+            _, guild_member = await self.resolve_user_context(user, anywhere=False)
+        except LookupError:
+            return False
+        return guild_member is not None
 
     async def user_id(
         self, user: Union[Member, User, str, int], anywhere: bool = True
