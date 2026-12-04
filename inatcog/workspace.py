@@ -1,14 +1,11 @@
-import logging
-import re
 from typing import Optional, Union
 
 from discord import Member, User
-from redbot.core.commands import BadArgument, Context
+from dronefly.discord.users import resolve_user_context as resolve_discord_user_context
+from redbot.core.commands import Context
 
 from dronefly.core.models import Workspace
 
-from .common import DEQUOTE
-from .converters.base import QuotedContextMemberConverter
 from .utils import (
     find_guild_member_by_inat_id,
     get_cog,
@@ -17,10 +14,6 @@ from .utils import (
     get_valid_user_config,
     valid_user_config,
 )
-
-LOWEST_DISCORD_ID = 10**16
-
-logger = logging.getLogger("red.dronefly." + __name__)
 
 
 class ContextWorkspace(Workspace):
@@ -58,29 +51,6 @@ class ContextWorkspace(Workspace):
                 workspace.event_projects = event_projects
         return workspace
 
-    async def _try_quoted_context_member(self, raw: str) -> Optional[Member]:
-        """Attempt QuotedContextMemberConverter; return None if not a matched member."""
-        if not self.ctx.guild:
-            logger.info(
-                "_try_quoted_context_member skipped as not in a guild context: %s", raw
-            )
-            return None
-        try:
-            converted = await QuotedContextMemberConverter().convert(
-                self.ctx, re.sub(DEQUOTE, r"\1", raw)
-            )
-        except (BadArgument, LookupError):
-            logger.info(
-                "_try_quoted_context_member failed to convert to a member: %s", raw
-            )
-            return None
-        logger.info("converted: %r", converted)
-        return getattr(
-            converted,
-            "member",
-            converted if isinstance(converted, Member) else None,
-        )
-
     async def resolve_user_context(
         self,
         user: Union[Member, User, str, int, None] = None,
@@ -88,72 +58,29 @@ class ContextWorkspace(Workspace):
     ) -> tuple[Union[int, str], Optional[Member]]:
         """Resolve an iNat user id/login and optional guild Member.
 
-        Match in this order:
-        - Member / User object (or numeric Discord ID >= LOWEST_DISCORD_ID) ->
-          linked iNat user id if known in scope
-        - Numeric ID < LOWEST_DISCORD_ID -> integer iNat user id
-        - String matching a guild member via QuotedContextMemberConverter ->
-          linked iNat user id if known in scope
-        - String without spaces -> iNat login
-
-        Specify `anywhere=False` to restrict Discord member lookup to users
-        registered in the current server.
+        Discord member resolution is provided by `dronefly.discord.users`; the
+        Red user-config lookup is injected here.
         """
-        target = user if user is not None else self.discord_user
-        guild = self.ctx.guild
-        discord_user: Optional[Union[Member, User]] = None
-        inat_ref: Union[int, str, None] = None
 
-        if isinstance(target, (Member, User)):
-            discord_user = (
-                guild.get_member(target.id) or target
-                if guild and not isinstance(target, Member)
-                else target
-            )
-        else:
-            raw = str(target).strip()
-            if raw.startswith("<@") and raw.endswith(">"):
-                raw = raw[2:-1].lstrip("!")
-            if raw.isdigit():
-                num_id = int(raw)
-                if num_id >= LOWEST_DISCORD_ID:
-                    discord_user = (
-                        guild.get_member(num_id) if guild else None
-                    ) or self.ctx.bot.get_user(num_id)
-                else:
-                    inat_ref = num_id
-
-        if discord_user is not None:
+        async def user_config_lookup(discord_user, _anywhere):
             async with valid_user_config(
-                self.cog, discord_user, anywhere=anywhere
+                self.cog, discord_user, anywhere=_anywhere
             ) as user_cfg:
                 if user_cfg:
-                    inat_ref = await user_cfg.inat_user_id()
+                    return await user_cfg.inat_user_id()
+            return None
 
-        logger.info("inat_ref: %r", inat_ref)
-        logger.info("discord_user: %r", discord_user)
-        logger.info("target: %r", target)
-        if inat_ref is None and discord_user is None and isinstance(target, str):
-            matched_member = await self._try_quoted_context_member(target)
-            if matched_member is not None:
-                async with valid_user_config(
-                    self.cog, matched_member, anywhere=anywhere
-                ) as user_cfg:
-                    if user_cfg:
-                        discord_user = matched_member
-                        inat_ref = await user_cfg.inat_user_id()
+        async def find_member_by_inat_id(guild, inat_user_id):
+            return await find_guild_member_by_inat_id(self.cog, guild, inat_user_id)
 
-        if inat_ref is None and isinstance(target, str) and " " not in target:
-            inat_ref = target
-
-        if not inat_ref:
-            raise LookupError("iNat member is not known.")
-
-        guild_member = discord_user if isinstance(discord_user, Member) else None
-        if guild_member is None and guild and isinstance(inat_ref, int):
-            guild_member = await find_guild_member_by_inat_id(self.cog, guild, inat_ref)
-
-        return inat_ref, guild_member
+        return await resolve_discord_user_context(
+            self.ctx,
+            user,
+            default_user=self.discord_user,
+            user_config_lookup=user_config_lookup,
+            anywhere=anywhere,
+            find_member_by_inat_id=find_member_by_inat_id,
+        )
 
     async def user(self, name_or_id: Union[str, int]) -> Optional[dict]:
         """Return Dronefly user record for name_or_id if configured in context."""

@@ -9,15 +9,25 @@ from typing import Optional, Union
 import discord
 from discord.ext.commands import MemberConverter as DiscordMemberConverter, CommandError
 from dronefly.core.formatters import (
-    format_user_link,
     format_user_name,
     format_user_url,
-    UserFormatter,
 )
 from dronefly.core.models.project import UserProject
 from dronefly.core.parsers.url import PAT_USER_LINK
 from dronefly.core.query import build_user_profile, parse_user_reference
 from dronefly.discord.embeds import make_embed
+from dronefly.discord.members import (
+    EventFilterError,
+    MembershipReporter,
+    event_info,
+    resolve_event_filters,
+)
+from dronefly.discord.settings import (
+    USER_SETTINGS_NAMES,
+    build_settings,
+    format_user_settings,
+)
+from dronefly.discord.users import make_user_embed
 from pyinaturalist.models import User
 from redbot.core import checks, commands
 from redbot.core.commands import BadArgument
@@ -76,17 +86,9 @@ class CommandsUser(INatEmbeds, MixinMeta):
             workspace,
             user_ref=user_ref,
         )
-        formatter = UserFormatter(profile, with_link=False)
-        embed_dict = formatter.format_embed_dict(
-            description_prefix=f"{member.mention} is " if member else "",
+        return make_user_embed(
+            profile, description_prefix=f"{member.mention} is " if member else ""
         )
-
-        embed = make_embed()
-        hydrated = discord.Embed.from_dict(embed_dict)
-        embed.description = hydrated.description
-        for field in hydrated.fields:
-            embed.add_field(name=field.name, value=field.value, inline=field.inline)
-        return embed
 
     @commands.hybrid_group(aliases=["who"], fallback="show")
     @checks.bot_has_permissions(embed_links=True)
@@ -363,47 +365,53 @@ class CommandsUser(INatEmbeds, MixinMeta):
 
     async def user_show_settings(self, ctx, config, setting: str = "all"):
         """iNat user settings."""
-        if setting not in ["all", "known", "home", "lang", "server"]:
+        if setting != "all" and setting not in USER_SETTINGS_NAMES:
             await ctx.send(f"Unknown setting: {setting}")
             return
-        if setting in ["all", "known"]:
-            known_all = await config.known_all()
-            await ctx.send(f"known: {known_all}")
+
+        settings = build_settings(
+            known_all=await config.known_all(),
+            server=await config.server(),
+            home=await config.home(),
+            lang=await config.lang(),
+        )
+
         guild = ctx.guild
+        home_server = None
+        home_server_name = "none"
+        server_id = settings["server"]
         if setting in ["all", "server"]:
-            server_id = await config.server()
-            home_server = None
-            home_server_name = "none"
             if server_id:
-                if guild:
-                    guilds = ctx.author.mutual_guilds
-                else:
-                    guilds = ctx.bot.guilds
+                guilds = ctx.author.mutual_guilds if guild else ctx.bot.guilds
                 home_server = next(
                     (server for server in guilds if server.id == server_id), None
                 )
-                if not home_server:
+                if home_server:
+                    home_server_name = home_server.name
+                else:
                     home_server_name = f"Unknown Discord server #{server_id}"
-                elif not guild:
+                if not guild and home_server:
                     # If in a DM and the user has a home server set, use it to
                     # look up the `home` place setting below.
                     guild = home_server
-            if home_server:
-                home_server_name = home_server.name
-            await ctx.send(f"server: {home_server_name}")
+
+        home_place = None
         if setting in ["all", "home"]:
-            home_id = await config.home()
+            home_id = settings["home"]
             if home_id:
                 try:
                     home = await self.place_table.get_place(guild, home_id)
-                    await ctx.send(f"home: {home.display_name} (<{home.url}>)")
+                    home_place = {"display_name": home.display_name, "url": home.url}
                 except LookupError:
-                    await ctx.send(f"Non-existent place ({home_id})")
-            else:
-                await ctx.send("home: none")
-        if setting in ["all", "lang"]:
-            lang = await config.lang()
-            await ctx.send(f"lang: {str(lang).lower()}")
+                    home_place = None
+
+        for line in format_user_settings(
+            settings,
+            setting=setting,
+            home_server_name=home_server_name,
+            home_place=home_place,
+        ):
+            await ctx.send(line)
 
     @user.command(name="remove_all")
     @checks.is_owner()
@@ -637,120 +645,6 @@ class CommandsUser(INatEmbeds, MixinMeta):
 
         await self.user_show_settings(ctx, config, "lang")
 
-    async def _user_list_filters(self, ctx, abbrev, config, event_projects):
-        filter_roles = []
-        filter_role_ids = None
-        filter_message = None
-        if abbrev:
-            if abbrev in ["active", "inactive"]:
-                filter_role_ids = await (
-                    [config.active_role()]
-                    if abbrev == "active"
-                    else [config.inactive_role()]
-                )
-                if not filter_role_ids:
-                    raise BadArgument(
-                        f"The {abbrev} role is undefined. "
-                        f"To set it, use: `{ctx.clean_prefix}inat set {abbrev}`"
-                    )
-            elif abbrev in event_projects:
-                filter_role_ids = event_projects[abbrev]["role"]
-                if filter_role_ids and not isinstance(filter_role_ids, list):
-                    filter_role_ids = [filter_role_ids]
-            else:
-                raise BadArgument(
-                    "That event doesn't exist."
-                    f" To create it, use: `{ctx.clean_prefix}inat set event`"
-                )
-
-        if filter_role_ids:
-            for role in ctx.guild.roles:
-                if role.id in filter_role_ids:
-                    filter_roles.append(role)
-            filter_roles = [
-                role for role in ctx.guild.roles if role.id in filter_role_ids
-            ]
-            if len(filter_roles) < len(filter_role_ids):
-                role_mentions = [
-                    f"<@&{filter_role_id}" for filter_role_id in filter_role_ids
-                ]
-                raise BadArgument(
-                    f"One or more defined roles for `{abbrev}` "
-                    f"don't exist: {' ,'.join(role_mentions)}. "
-                    "To clear all roles for the event, use: "
-                    f"`{ctx.clean_prefix}inat set event role None`"
-                )
-
-        filter_emoji = None
-        filter_message = None
-        project = event_projects.get(abbrev) if abbrev else None
-        if project:
-            message = project.get("message")
-            if message:
-                filter_emoji = project.get("emoji")
-                if not filter_emoji:
-                    raise BadArgument(
-                        f"Project {abbrev} has a menu message but no emoji."
-                        f" To update it, use: `{ctx.clean_prefix}inat set event`"  # nosec: B608
-                    )
-                try:
-                    channel_id, message_id = message.split("-")
-                    channel = ctx.guild.get_channel(int(channel_id))
-                    filter_message = await channel.fetch_message(int(message_id))
-                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                    raise BadArgument(
-                        f"Project {abbrev} menu message can't be fetched."
-                        f" To update it, use: `{ctx.clean_prefix}inat set event`"  # nosec: B608
-                    )
-
-        return (filter_roles, filter_emoji, filter_message)
-
-    async def _user_list_event_info(self, ctx, abbrev, event_projects):
-        team_roles = []
-        team_abbrevs = []
-        team_emojis = []
-        event_project_ids = {}
-
-        main_event_project_ids = {
-            int(event_projects[prj_abbrev]["project_id"]): prj_abbrev
-            for prj_abbrev in event_projects
-            if event_projects[prj_abbrev]["main"]
-            and int(event_projects[prj_abbrev]["project_id"])
-        }
-
-        if abbrev in event_projects:
-            prj = event_projects[abbrev]
-            prj_id = int(prj["project_id"])
-            if prj_id:
-                event_project_ids[prj_id] = abbrev
-                teams = prj["teams"]
-                team_abbrevs = teams.split(",") if teams else []
-            for team_abbrev in team_abbrevs:
-                if team_abbrev in event_projects:
-                    prj = event_projects[team_abbrev]
-                    prj_id = int(prj["project_id"])
-                    event_project_ids[prj_id] = team_abbrev
-                    team_role_id = prj["role"]
-                    team_role = next(
-                        (role for role in ctx.guild.roles if role.id == team_role_id),
-                        None,
-                    )
-                    if team_role:
-                        team_roles.append(team_role)
-                    emoji = prj.get("emoji")
-                    if emoji:
-                        team_emojis.append(emoji)
-        else:
-            event_project_ids = main_event_project_ids
-
-        return (
-            team_roles,
-            team_abbrevs,
-            team_emojis,
-            event_project_ids,
-            main_event_project_ids,
-        )
-
     async def _user_list_get_project(self, ctx, event_project_ids):
         responses = [
             await self.api.get_projects(prj_id, refresh_cache=True)
@@ -763,349 +657,16 @@ class CommandsUser(INatEmbeds, MixinMeta):
         }
         return projects
 
-    async def _user_list_match_members(
-        self,
-        ctx,
-        abbrev,
-        event_projects,
-        filter_roles,
-        filter_emoji,
-        filter_message,
-    ):
-        def abbrevs_for_user(user_id: int, event_project_ids, projects):
-            return [
-                event_project_ids[int(project_id)]
-                for project_id in projects
-                if user_id in projects[int(project_id)].observed_by_ids()
-            ]
-
-        def check_roles_and_reactions(
-            discord_user_id: int, discord_member: discord.Member = None
-        ):
-            response = ""
-            has_opposite_team_role = False
-            reaction_mismatch = False
-            # i.e. only members can have roles
-            if filter_roles and discord_member:
-                for role in [*filter_roles, *team_roles]:
-                    if role in discord_member.roles:
-                        response += f" {role.mention}"
-                        if role in team_roles:
-                            has_opposite_team_role = True
-            # i.e. only users can react
-            if filter_message:
-                reaction_emojis = menu_reactions_by_user.get(discord_user_id)
-                if reaction_emojis:
-                    response += " " + " ".join(reaction_emojis)
-                    reaction_mismatch = reaction_emojis != [filter_emoji]
-                else:
-                    reaction_mismatch = True
-            return (response, has_opposite_team_role, reaction_mismatch)
-
-        def get_member_roles(id):
-            member = ctx.guild.get_member(id)
-            return member.roles if member else []
-
-        def formatted_user(
-            dmember: Union[discord.Member, discord.User, int],
-            iuser: Union[User, int] = None,
-            project_abbrevs: list = [],
-        ):
-            is_member = False
-            if dmember:
-                is_member = isinstance(dmember, discord.Member)
-                if is_member or isinstance(dmember, discord.User):
-                    discord_user_id = dmember.id
-                    user_is = f"`{dmember.id}` {dmember.mention} is "
-                else:
-                    discord_user_id = dmember
-                    user_is = f":wave: `{dmember}` is "
-            else:
-                user_is = ":ghost: *unknown user* is "
-            if isinstance(iuser, User):
-                inat_user_id = iuser.id
-                profile_link = format_user_link(iuser)
-            elif iuser:
-                inat_user_id = iuser
-                profile_link = f"[{iuser}](https://www.inaturalist.org/people/{iuser})"
-            else:
-                inat_user_id = None
-                if is_member:
-                    profile_link = "not added in this server"
-                else:
-                    profile_link = "not a member of this server"
-                user_is = ":grey_question: " + user_is
-            response = f"{user_is}{profile_link}"
-            if inat_user_id in known_user_ids_by_inat_id:
-                discord_user_ids = [*known_user_ids_by_inat_id[inat_user_id]]
-            else:
-                discord_user_ids = []
-            if len(discord_user_ids) > 1:
-                if discord_user_id in discord_user_ids:
-                    discord_user_ids.remove(discord_user_id)
-                response += " alt:"
-                for id in discord_user_ids:
-                    response += f" <@{id}>"
-                    alt = ctx.guild.get_member(id)
-                    if alt and filter_roles:
-                        all_roles = [*filter_roles, *team_roles]
-                        for role in alt.roles:
-                            if role in all_roles:
-                                response += " " + role.mention
-            response += "\n"
-            if project_abbrevs:
-                response += f"{' '.join(project_abbrevs)}"
-            return response
-
-        # All Discord users known to the bot, whether or not they are known in
-        # this server via `,user add`:
-        all_users = await self.config.all_users()
-
-        # Event project attributes as defined by `,inat set event`:
-        prj_id = 0
-        guild_id = ctx.guild.id
-        (
-            team_roles,
-            team_abbrevs,
-            team_emojis,
-            event_project_ids,
-            main_event_project_ids,
-        ) = await self._user_list_event_info(ctx, abbrev, event_projects)
-        projects = await self._user_list_get_project(ctx, event_project_ids)
-
-        # Current event project members:
-        event_user_ids = []
-        if abbrev in event_projects:
-            prj = event_projects[abbrev]
-            prj_id = int(prj["project_id"])
-            if prj_id:
-                event_user_ids = projects[prj_id].observed_by_ids()
-
-        # Every Discord user known to the bot that has a known iNat user ID
-        # (i.e. `,user add` performed in this server) whether or not they
-        # are still a member of this server:
-        known_user_ids_by_inat_id = {}
-        for discord_user_id, user_config in all_users.items():
-            inat_user_id = user_config.get("inat_user_id")
-            if inat_user_id and guild_id in user_config.get("known_in"):
-                if inat_user_id in known_user_ids_by_inat_id:
-                    discord_user_ids = known_user_ids_by_inat_id[inat_user_id]
-                else:
-                    discord_user_ids = []
-                discord_user_ids.append(discord_user_id)
-                known_user_ids_by_inat_id[inat_user_id] = discord_user_ids
-
-        # Every Discord user's reactions to the event menu message (if any),
-        # whether or not they are presently a server member or are known
-        # in this server to the bot.
-        menu_reactions_by_user = {}
-        if filter_message:
-            event_emojis = [filter_emoji, *team_emojis]
-            for reaction in filter_message.reactions:
-                emoji = str(reaction.emoji)
-                if emoji in event_emojis:
-                    async for user in reaction.users():
-                        if not user.bot:
-                            if user.id not in menu_reactions_by_user:
-                                menu_reactions_by_user[user.id] = []
-                            menu_reactions_by_user[user.id].append(emoji)
-
-        # Event project consistency report:
-        # =================================
-        # Checked in three passes below:
-        # 1. Discord members with known iNat IDs in this server
-        # 2. Members of the event project
-        # 3. Discord users who have reacted to the event menu or hold the role it assigns
-
-        # First pass:
-        # -----------
-        # - Check all Discord members known to the bot (i.e. `,user add` has
-        #   been performed for them in this server).
-        checked_user_ids = []
-        known_inat_user_ids_in_event = []
-        matching_names = []
-        non_matching_names = []
-        # Restrict event lists to only users registered in this server, but
-        # allow `,user list` to show also `known_all` users.
-        anywhere = prj_id in main_event_project_ids
-        async for dmember, iuser in self.user_table.get_member_pairs(
-            ctx.guild, all_users, anywhere
-        ):
-            project_abbrevs = abbrevs_for_user(iuser.id, event_project_ids, projects)
-            # Candidacy for event project membership is based on one of the
-            # following:
-            # 1. no project abbreviation (i.e. `,user list` shows all users)
-            # 2. user is in the event project
-            # 3. the member holds an event role
-            # 4. the member has reacted to the menu to join the event
-            is_member = isinstance(dmember, discord.Member)
-            is_user = is_member or isinstance(dmember, discord.User)
-            _discord_user_id = dmember.id if is_user else dmember
-            candidate = (
-                not abbrev
-                or abbrev in project_abbrevs
-                or (
-                    is_member
-                    and (
-                        set(filter_roles).intersection(dmember.roles)
-                        or (
-                            filter_message
-                            and dmember.id in menu_reactions_by_user
-                            and filter_emoji in menu_reactions_by_user[dmember.id]
-                        )
-                    )
-                )
-            )
-            # This removes the member from further checks later.
-            checked_user_ids.append(_discord_user_id)
-            # Non-candidates are skipped (i.e. nothing indicates they are in,
-            # or wanted to be in the event).
-            if not candidate:
-                continue
-
-            inat_user_id = iuser.id if isinstance(iuser, User) else iuser
-            known_inat_user_ids_in_event.append(inat_user_id)
-
-            line = formatted_user(dmember or _discord_user_id, iuser, project_abbrevs)
-            if is_member:
-                (
-                    roles_and_reactions,
-                    has_opposite_team_role,
-                    reaction_mismatch,
-                ) = check_roles_and_reactions(dmember.id, dmember)
-                line += roles_and_reactions
-            # Partition into those whose role and reactions match the event
-            # they signed up for vs. those who don't match, and therefore
-            # need attention by a project admin.
-            if filter_roles or filter_message:
-                if is_member:
-                    known_discord_user_ids = known_user_ids_by_inat_id.get(inat_user_id)
-                    if known_discord_user_ids and len(known_discord_user_ids) > 1:
-                        has_filter_roles = any(
-                            set(filter_roles).intersection(get_member_roles(alt))
-                            for alt in known_discord_user_ids
-                        )
-                    else:
-                        has_filter_roles = set(filter_roles).intersection(dmember.roles)
-                else:
-                    has_filter_roles = False
-                event_membership_is_consistent = (
-                    has_filter_roles
-                    and abbrev in project_abbrevs
-                    and abbrev not in team_abbrevs
-                    and not has_opposite_team_role
-                    and not reaction_mismatch
-                )
-            else:
-                event_membership_is_consistent = is_member
-            if event_membership_is_consistent:
-                matching_names.append(line)
-            else:
-                non_matching_names.append(line)
-
-        # Second pass:
-        # ------------
-        # Check members of the event project and report any that aren't
-        # candidates for a couple of possible reasons:
-        #   1. Not known in this server, which could mean:
-        #      - removed from bot since they joined
-        #      - added to event project in error
-        #   2. Known in this server, but no longer a server member.
-        unchecked_inat_user_ids = [
-            inat_id
-            for inat_id in event_user_ids
-            if inat_id not in known_inat_user_ids_in_event
-        ]
-        for inat_user_id in unchecked_inat_user_ids:
-            inat_user = None
-            # All users known in this server who are in the main projects are
-            # cached already. If they aren't one of those, we don't want to
-            # slow things down to look them up, so we just link to their
-            # iNat user ID instead. The mod reviewing the report can click
-            # the link to find out who they are and take further action.
-            if inat_user_id in self.api.users_cache:
-                try:
-                    user_json = await self.api.get_users(inat_user_id)
-                    results = user_json.get("results")
-                    if results:
-                        inat_user = User.from_json(results[0])
-                except LookupError:
-                    pass
-            project_abbrevs = abbrevs_for_user(
-                inat_user_id, event_project_ids, projects
-            )
-
-            known_discord_user_ids = known_user_ids_by_inat_id.get(inat_user_id)
-            if not known_discord_user_ids:
-                # 1. Not known in this server (can show only iNat info)
-                line = formatted_user(None, inat_user or inat_user_id, project_abbrevs)
-                non_matching_names.append(line)
-                continue
-
-            # 2. Known in this server, but not a server member
-            # - by process of elimination since the first pass processed all
-            #   known server members
-            # - we can show iNat info and some Discord info from the discord.User
-            #   object (reactions, but not roles since only members can have roles)
-            for known_discord_user_id in known_discord_user_ids:
-                if known_discord_user_id not in checked_user_ids:
-                    checked_user_ids.append(known_discord_user_id)
-                    discord_user = self.bot.get_user(known_discord_user_id)
-                    line = ":ghost: " + formatted_user(
-                        discord_user or known_discord_user_id,
-                        inat_user or inat_user_id,
-                        project_abbrevs,
-                    )
-            (
-                roles_and_reactions,
-                _has_opposite_team_role,
-                _reaction_mismatch,
-            ) = check_roles_and_reactions(known_discord_user_id, discord_user)
-            line += roles_and_reactions
-            non_matching_names.append(line)
-
-        # Third pass:
-        # -----------
-        # Discord users who reacted to the menu or hold the menu's role but
-        # whose candidacy was not determined in either of the 1st two passes,
-        # i.e.
-        # - They are not known to the bot in this server (first pass)
-        #     AND
-        # - They are not in the event project (second pass)
-        reaction_user_ids = [
-            user_id
-            for user_id in menu_reactions_by_user
-            if user_id not in checked_user_ids
-        ]
-        if filter_roles:
-            role_user_ids = []
-            for filter_role in filter_roles:
-                for member in filter_role.members:
-                    if (
-                        member.id not in checked_user_ids
-                        and member.id not in role_user_ids
-                    ):
-                        role_user_ids.append(member.id)
-            candidate_user_ids = set(reaction_user_ids).union(role_user_ids)
-        else:
-            candidate_user_ids = reaction_user_ids
-        for discord_user_id in candidate_user_ids:
-            discord_user = self.bot.get_user(discord_user_id)
-            discord_member = ctx.guild.get_member(discord_user_id)
-            user = discord_member or discord_user or discord_user_id
-            line = formatted_user(user)
-            if discord_member:
-                (
-                    roles_and_reactions,
-                    _has_opposite_team_role,
-                    _reaction_mismatch,
-                ) = check_roles_and_reactions(discord_user_id, discord_member)
-                line += roles_and_reactions
-                non_matching_names.insert(0, line)
-            else:
-                non_matching_names.append(line)
-
-        return (matching_names, non_matching_names)
+    async def _fetch_inat_user(self, inat_user_id: int):
+        """Return an iNat user by id, or None if unavailable."""
+        try:
+            user_json = await self.api.get_users(inat_user_id)
+            results = user_json.get("results")
+            if results:
+                return User.from_json(results[0])
+        except LookupError:
+            pass
+        return None
 
     @user.command(name="list")
     @can_manage_users()
@@ -1125,12 +686,14 @@ class CommandsUser(INatEmbeds, MixinMeta):
         config = self.config.guild(ctx.guild)
         event_projects = await config.event_projects()
         try:
-            (
-                filter_roles,
-                filter_emoji,
-                filter_message,
-            ) = await self._user_list_filters(ctx, abbrev, config, event_projects)
-        except BadArgument as err:
+            filters = await resolve_event_filters(
+                ctx,
+                abbrev,
+                active_role_id=await config.active_role(),
+                inactive_role_id=await config.inactive_role(),
+                event_projects=event_projects,
+            )
+        except EventFilterError as err:
             await ctx.send(
                 embed=make_embed(
                     title=f"Invalid abbreviation: {abbrev}", description=str(err)
@@ -1141,21 +704,36 @@ class CommandsUser(INatEmbeds, MixinMeta):
         error_msg = None
         pages = []
         async with ctx.typing():
-            # If filter_roles are given, resulting list of names will be partitioned
-            # into matching and non matching names, where "non-matching" is any
-            # discrepancy between the role(s) assigned and the project they're in,
-            # or when a non-server-member is in the specified event project.
+            # If filter roles are given, names are partitioned into matching and
+            # non-matching names, where "non-matching" is any discrepancy between
+            # the role(s) assigned and the project they're in, or when a
+            # non-server-member is in the specified event project.
             try:
-                (
-                    matching_names,
-                    non_matching_names,
-                ) = await self._user_list_match_members(
-                    ctx,
-                    abbrev,
-                    event_projects,
-                    filter_roles,
-                    filter_emoji,
-                    filter_message,
+                info = event_info(ctx.guild, abbrev, event_projects)
+                projects = await self._user_list_get_project(
+                    ctx, info.event_project_ids
+                )
+                all_users = await self.config.all_users()
+                # Restrict event lists to users registered in this server, but
+                # allow an unfiltered list to show also `known_all` users.
+                anywhere = info.project_id in info.main_event_project_ids
+                reporter = MembershipReporter(
+                    guild=ctx.guild,
+                    abbrev=abbrev,
+                    event_projects=event_projects,
+                    filters=filters,
+                    info=info,
+                    projects=projects,
+                    all_users=all_users,
+                    get_discord_user=self.bot.get_user,
+                    fetch_inat_user=self._fetch_inat_user,
+                    cached_inat_user_ids=set(self.api.users_cache),
+                )
+                member_pairs = self.user_table.get_member_pairs(
+                    ctx.guild, all_users, anywhere
+                )
+                matching_names, non_matching_names = await reporter.match_members(
+                    member_pairs
                 )
                 # Placing non matching names first allows an event manager to easily
                 # spot and correct mismatches.

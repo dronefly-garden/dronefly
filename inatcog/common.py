@@ -1,9 +1,8 @@
 """Module for common code."""
-import re
-from functools import wraps
-from itertools import zip_longest
 
-DEQUOTE = re.compile(r'^"?(.*?)"?$')
+from functools import wraps
+
+from dronefly.core.utils import DEQUOTE, grouper  # noqa: F401
 
 
 def make_decorator(function):
@@ -18,10 +17,3 @@ def make_decorator(function):
         return lambda wrapped_function: function(wrapped_function, *args, **kwargs)
 
     return wrap_make_decorator
-
-
-def grouper(iterable, n, fillvalue=None):
-    "Collect data into fixed-length chunks or blocks"
-    # grouper('ABCDEFG', 3, 'x') --> ABC DEF Gxx"
-    args = [iter(iterable)] * n
-    return zip_longest(*args, fillvalue=fillvalue)
