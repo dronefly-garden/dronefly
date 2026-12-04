@@ -16,7 +16,7 @@ from dronefly.core.formatters import (
 )
 from dronefly.core.models.project import UserProject
 from dronefly.core.parsers.url import PAT_USER_LINK
-from dronefly.core.query import build_user_profile
+from dronefly.core.query import build_user_profile, parse_user_reference
 from dronefly.discord.embeds import make_embed
 from pyinaturalist.models import User
 from redbot.core import checks, commands
@@ -126,8 +126,11 @@ class CommandsUser(INatEmbeds, MixinMeta):
         async with ctx.typing():
             try:
                 probe_workspace = ContextWorkspace(ctx)
+                # Shared me/empty/`#<id>`/iNat login-or-id normalization; Discord
+                # member resolution remains frontend-specific.
+                reference = parse_user_reference(who)
                 inat_ref, member = await probe_workspace.resolve_user_context(
-                    who, anywhere=True
+                    reference.resolver_value, anywhere=True
                 )
 
                 inat_user = await get_inat_user(ctx, str(inat_ref))
