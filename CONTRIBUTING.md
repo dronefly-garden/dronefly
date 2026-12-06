@@ -1,4 +1,6 @@
-# Contributing to Dronefly
+# How to Contribute to Dronefly
+
+Contributions to Dronefly are welcome. Please [join the Dronefly support Discord server](https://discord.gg/pUbZFDbDdD) and introduce yourself.
 
 `dronefly` is the primary repository for the Dronefly project. Over time, platform-agnostic
 domain logic and specialized layers are extracted into dedicated repositories under the
@@ -29,9 +31,15 @@ When a change spans multiple repositories:
 2. Use the **same branch name** across related repositories so paired PRs are easy to track.
 3. Land and release upstream library changes (`dronefly-core`, `dronefly-discord`, `dronefly-miner`) before merging dependent changes in `dronefly`, `dronefly-cli`, or `bombus`.
 
-## Development Standards
+## Development Tooling & Standards
 
 - **Python & Packaging:** Python 3.11+ managed with `uv` workspaces (`uv_build`).
-- **Code Quality:** Format with `black`, lint with `flake8` / `pylint`, and run security checks with `bandit` (`pre-commit` runs these automatically).
-- **Testing:** Add or update `pytest` unit tests for new behavior (`uv run pytest`).
+- **Code Style & Docstrings:** Format with `black`. Prefer NumPy-style docstrings on public classes, functions, and cross-repo interfaces.
+- **Linting & Security:** Run `flake8`, `pylint`, and `bandit` via `pre-commit` (`.pre-commit-config.yaml`).
+- **Testing:** Run `pytest` unit tests (`uv run pytest`); existing suites also use `unittest` and `unittest-mock`.
+- **Documentation:** Sphinx / Read the Docs (`dronefly-doc`).
 - **Commits:** Prefer small, tightly scoped pull requests with clear commit messages (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).
+
+## Donations
+
+You can [BuyMeACoffee](https://www.buymeacoffee.com/SyntheticBee) if you like.
