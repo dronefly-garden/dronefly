@@ -97,7 +97,7 @@ async def show_taxon(interaction: discord.Interaction, message: discord.Message)
                     taxon_id = taxa[0].id
     if taxon_id:
         taxon_command = bot.get_command("taxon")
-        await taxon_command(ctx, query=str(taxon_id))
+        await taxon_command(ctx, taxon=str(taxon_id))
         return
     await interaction.followup.send(
         "I can't find a taxon in that message.",
