@@ -1,12 +1,13 @@
 """Converters for command arguments."""
+
 import argparse
 import re
 from typing import NamedTuple
 
 import discord
-from discord.ext.commands import MemberConverter as DiscordMemberConverter
 from dronefly.core.parsers.natural import NaturalParser
 from dronefly.core.query.query import Query
+from dronefly.discord.users import MemberLookupError, convert_member
 from redbot.core.commands import (
     BadArgument,
     Context,
@@ -24,48 +25,10 @@ class MemberConverter(NamedTuple):
     @classmethod
     async def convert(cls, ctx: Context, arg: str):
         """Find best match for member from recent messages."""
-        # Handle special 'me' user:
-        if arg.lower() == "me":
-            return cls(ctx.author)
-
-        if not ctx.guild:
-            raise BadArgument("iNat member lookup is only supported in servers.")
-
-        # Prefer exact match:
         try:
-            match = await DiscordMemberConverter().convert(ctx, arg)
-            return cls(match)
-        except BadArgument:
-            match = None
-
-        pat = re.escape(arg)
-
-        # Try partial match on name or nick from recent messages for this guild.
-        cached_members = {
-            str(msg.author.name): msg.author
-            for msg in reversed(ctx.bot.cached_messages)
-            if not msg.author.bot
-            and ctx.guild == msg.guild
-            and ctx.guild.get_member(msg.author.id)
-        }
-        matches = [
-            cached_members[name]
-            for name in cached_members
-            if re.match(pat, name, re.I)
-            or (
-                cached_members[name].nick
-                and re.match(pat, cached_members[name].nick, re.I)
-            )
-        ]
-        # First match is considered the best match (i.e. more recently active)
-        match = ctx.guild.get_member(matches[0].id) if matches else None
-        if match:
-            return cls(match)
-
-        # Otherwise no partial match from context, & no exact match
-        raise BadArgument(
-            "No recently active member found. Try exact username or nickname."
-        )
+            return cls(await convert_member(ctx, arg))
+        except MemberLookupError as err:
+            raise BadArgument(str(err)) from err
 
 
 class QuotedContextMemberConverter(Converter):

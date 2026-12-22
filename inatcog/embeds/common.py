@@ -1,4 +1,5 @@
 """Module to make embeds."""
+
 import asyncio
 import contextlib
 from functools import wraps
@@ -9,24 +10,18 @@ from redbot.core.commands import Context
 from redbot.core.utils.predicates import ReactionPredicate
 from redbot.core.utils.menus import start_adding_reactions
 
-from dronefly.discord.embeds import make_embed, MAX_EMBED_NAME_LEN
+from dronefly.discord.embeds import (  # noqa: F401
+    apologize,
+    make_embed,
+    sorry,
+    MAX_EMBED_NAME_LEN,
+)
 
 from inatcog.common import make_decorator
 
 
 class NoRoomInDisplay(Exception):
     """Size of embed exceeded."""
-
-
-async def apologize(ctx, apology="I don't understand"):
-    """Send an apology and remove the message after a while."""
-    if not ctx.guild or ctx.channel.permissions_for(ctx.guild.me).embed_links:
-        msg = await ctx.send(embed=sorry(apology=apology, title="Sorry"))
-    else:
-        msg = await ctx.send(f"Sorry: {apology}")
-    await asyncio.sleep(30)
-    with contextlib.suppress(discord.HTTPException):
-        await msg.delete()
 
 
 @make_decorator
@@ -39,11 +34,6 @@ def format_items_for_embed(function, max_len=MAX_EMBED_NAME_LEN):
         return function(*args, **kwargs)
 
     return wrap_format_items_for_embed
-
-
-def sorry(apology="I don't understand", title="Sorry"):
-    """Notify user their request could not be satisfied."""
-    return make_embed(title=title, description=apology)
 
 
 async def add_reactions_with_cancel(
