@@ -58,18 +58,17 @@ class CommandsUser(INatEmbeds, MixinMeta):
         ctx,
         member: Optional[discord.Member],
     ) -> LayeredContextWorkspace:
-        """Build a DB-backed workspace scoped to the queried user/guild."""
+        """Build a DB-backed workspace scoped to the queried user/guild.
 
+        Shares the cog's single LayeredWorkspace; the old Red
+        ``event_projects`` fallback was dead code because
+        ``get_event_projects`` is overridden.
+        """
         target_discord_user = member or ctx.author
-        workspace = LayeredContextWorkspace(ctx, discord_user=target_discord_user)
-        if ctx.guild:
-            guild_events = await self.config.guild(ctx.guild).event_projects()
-            workspace.event_projects = (
-                guild_events
-                if guild_events
-                else {"ever": {"project_id": 0, "main": True}}
-            )
-        return workspace
+        cog = getattr(self, "workspace", None)
+        if cog is not None and hasattr(cog, "build_child"):
+            return cog.build_child(target_discord_user)
+        return LayeredContextWorkspace(ctx, discord_user=target_discord_user)
 
     async def make_user_embed(
         self,

@@ -32,8 +32,12 @@ class LayeredContextWorkspace(Workspace):
       the Discord user id -> local user scope mapping supplied by core.
     - ``member_event_profile_kwargs()`` exposes the configured member
       event abbrev/emoji.
+    - ``user()`` / ``place_id()`` / ``project_id()`` delegate to the DB;
+      Red Config is a migration fallback only.
 
-    Red ``Config`` remains only a migration/fallback source.
+    The cog owns a single shared ``LayeredWorkspace`` and passes it to
+    every ``LayeredContextWorkspace``; the connection is closed only in
+    ``cog_unload``. Per-context workspaces never open their own connection.
     """
 
     def __init__(
@@ -44,6 +48,7 @@ class LayeredContextWorkspace(Workspace):
         *,
         layered_workspace=None,
         instance_name: Optional[str] = None,
+        red_fallback: bool = True,
     ):
         """Initialize with a Red context and optional injected store."""
 
@@ -53,6 +58,7 @@ class LayeredContextWorkspace(Workspace):
         self.discord_user = discord_user or self.ctx.author
         self.layered_workspace = layered_workspace
         self.instance_name = instance_name
+        self.red_fallback = red_fallback
 
     @property
     def workspace_scope_key(self) -> tuple[str, str]:
@@ -66,8 +72,12 @@ class LayeredContextWorkspace(Workspace):
         )
 
     def ensure_layered_workspace(self):
-        """Return the writable workspace, opening the instance DB lazily."""
+        """Return the writable workspace, opening the instance DB lazily.
 
+        In production the cog owns the single shared store and injects it;
+        this fallback exists only for tests that construct a context
+        workspace directly.
+        """
         if self.layered_workspace is not None:
             return self.layered_workspace
 
@@ -84,67 +94,48 @@ class LayeredContextWorkspace(Workspace):
             db_path,
             config_path=None,
         )
+        self._owned_store = True
         return self.layered_workspace
+
+    @property
+    def store(self):
+        """Return the shared LayeredWorkspace without opening a new one."""
+        return self.ensure_layered_workspace()
+
+    def build_child(self, discord_user=None):
+        """Return a new context workspace sharing the same store."""
+        return LayeredContextWorkspace(
+            self.ctx,
+            discord_user=discord_user or self.discord_user,
+            cog=self.cog,
+            layered_workspace=self.layered_workspace,
+            instance_name=self.instance_name,
+            red_fallback=self.red_fallback,
+        )
 
     async def get_event_projects(self) -> dict[str, dict]:
         """Project schema v5 event scopes into the legacy event dict shape."""
 
-        from dronefly.discord.members import event_projects_from_workspace_bundle
-        from dronefly.core.models.workspace import (
-            ScopedAliasRecord,
-            ScopedSettingRecord,
-        )
-        from dronefly.core.workspace.toml_builder import WorkspaceBundle
-
         layered = self.ensure_layered_workspace()
-        controller = layered.controller
-        workspace_key = self.workspace_scope_key
-
-        links = await controller.list_links(workspace_key)
-        event_keys: list[tuple[str, str]] = []
-        for link in links:
-            if link.relation != "owns_event" or not link.target_scope_key:
-                continue
-            if link.target_scope_key not in event_keys:
-                event_keys.append(link.target_scope_key)
-
-        bundle = WorkspaceBundle(scopes=[], links=links, settings=[], aliases=[])
-        for event_key in event_keys:
-            settings = {
-                record.name: record.value
-                for record in await controller.list_settings(event_key)
-            }
-            for name, value in settings.items():
-                bundle.settings.append(
-                    ScopedSettingRecord(name=name, value=value, scope_key=event_key)
-                )
-            for alias in await controller.list_aliases(event_key, kind="event"):
-                bundle.aliases.append(
-                    ScopedAliasRecord(
-                        kind=alias.kind,
-                        alias=alias.alias,
-                        scope_key=event_key,
-                        target_id=alias.target_id,
-                        target_slug=alias.target_slug,
-                    )
-                )
-
-        return event_projects_from_workspace_bundle(
-            bundle, workspace_scope_key=workspace_key
-        )
+        events = await layered.get_event_projects(scope_key=self.workspace_scope_key)
+        if events or not self.red_fallback:
+            return events
+        # Migration fallback: Red Config is still authoritative on first run.
+        if self.ctx.guild:
+            red_events = await self.cog.config.guild(self.ctx.guild).event_projects()
+            if red_events:
+                return red_events
+        return events
 
     async def is_member(self, user: Union[str, int]) -> bool:
         """Return True for an active membership in ``member_event``."""
 
         layered = self.ensure_layered_workspace()
-
-        def resolve_local_user(user_ref):
-            return ("user", str(user_ref).lstrip("#"))
-
+        # Core resolves the Discord id via find_users_by_inat_id / profile;
+        # do not raw-cast to ("user", str(id)).
         return await layered.is_member(
             user,
             scope_key=self.workspace_scope_key,
-            resolve_local_user=resolve_local_user,
         )
 
     async def member_event_profile_kwargs(
@@ -164,10 +155,138 @@ class LayeredContextWorkspace(Workspace):
             "member_event_emoji": str(emoji) if emoji is not None else None,
         }
 
-    def close(self) -> None:
-        """Close the writable store if it has been opened."""
+    async def user(self, name_or_id: Union[str, int]) -> Optional[dict]:
+        """Return the user record from the DB; Red Config is fallback only."""
+        layered = self.ensure_layered_workspace()
+        record = await layered.user(name_or_id)
+        if record is not None or not self.red_fallback:
+            return record
+        # Migration fallback: resolve through the Red user config.
+        try:
+            inat_ref, guild_member = await self.resolve_user_context(name_or_id)
+        except LookupError:
+            return None
+        record = {"inat_user_id": inat_ref}
+        target = guild_member or (
+            name_or_id if isinstance(name_or_id, (Member, User)) else None
+        )
+        if target:
+            try:
+                user_cfg = await get_valid_user_config(self.cog, target, anywhere=True)
+                home_id = await user_cfg.home()
+                if home_id:
+                    record["inat_place_id"] = home_id
+            except LookupError:
+                pass
+        return record
 
-        if self.layered_workspace is not None:
+    async def place_id(
+        self,
+        abbrev: str,
+        discord_user: Optional[Union[Member, User]] = None,
+    ):
+        """Return place id from the DB; Red Config is fallback only."""
+        layered = self.ensure_layered_workspace()
+        found = await layered.place_id(
+            abbrev,
+            discord_user or self.discord_user,
+            scope_key=self.workspace_scope_key,
+        )
+        if found is not None or not self.red_fallback:
+            return found
+        return await self._red_place_id(abbrev, discord_user or self.discord_user)
+
+    async def project_id(
+        self,
+        abbrev: str,
+        discord_user: Optional[Union[Member, User]] = None,
+    ):
+        """Return project id from the DB; Red Config is fallback only."""
+        layered = self.ensure_layered_workspace()
+        found = await layered.project_id(
+            abbrev,
+            discord_user or self.discord_user,
+            scope_key=self.workspace_scope_key,
+        )
+        if found is not None or not self.red_fallback:
+            return found
+        return await self._red_project_id(abbrev, discord_user or self.discord_user)
+
+    async def _red_place_id(
+        self, abbrev: str, discord_user: Optional[Union[Member, User]] = None
+    ):
+        """Red Config place lookup (migration fallback, kept from ContextWorkspace)."""
+
+        async def _get_place_id(guild, key):
+            guild_config = self.cog.config.guild(guild)
+            places = await guild_config.places()
+            return places.get(key)
+
+        _abbrev = abbrev.lower() if isinstance(abbrev, str) else None
+        home_id = None
+        place_id = None
+        _discord_user = discord_user or self.discord_user
+        _guild = self.ctx.guild or await get_home_server(
+            self.cog, discord_user or self.ctx.author
+        )
+
+        if _abbrev == "home" and _discord_user:
+            try:
+                user_config = await get_valid_user_config(
+                    self.cog, _discord_user, anywhere=True
+                )
+                home_id = await user_config.home()
+            except LookupError:
+                pass
+            if not home_id and _guild:
+                guild_config = self.cog.config.guild(_guild)
+                home_id = await guild_config.home()
+            if not home_id:
+                home_id = await self.cog.config.home()
+
+        if not home_id and _guild and _abbrev:
+            place_id = await _get_place_id(_guild, abbrev)
+            if not place_id:
+                hub_server = await get_hub_server(self.cog, _guild)
+                if hub_server:
+                    place_id = await _get_place_id(hub_server, abbrev)
+
+        if not place_id:
+            if home_id or isinstance(abbrev, int) or (_abbrev and _abbrev.isnumeric()):
+                place_id = int(home_id or abbrev)
+        return place_id
+
+    async def _red_project_id(
+        self, abbrev: str, discord_user: Optional[Union[Member, User]] = None
+    ):
+        """Red Config project lookup (migration fallback)."""
+
+        async def _get_project_id(guild, key):
+            guild_config = self.cog.config.guild(guild)
+            projects = await guild_config.projects()
+            return projects.get(key)
+
+        project_id = None
+        _abbrev = abbrev.lower() if isinstance(abbrev, str) else None
+        _discord_user = discord_user or self.discord_user
+        _guild = self.ctx.guild or await get_home_server(self.cog, _discord_user)
+
+        if _guild and _abbrev:
+            project_id = await _get_project_id(_guild, _abbrev)
+            if not project_id:
+                hub_server = await get_hub_server(self.cog, _guild)
+                if hub_server:
+                    project_id = await _get_project_id(hub_server, _abbrev)
+        return project_id
+
+    def close(self) -> None:
+        """Close the writable store if this workspace owns it.
+
+        In production the cog owns the shared store; per-context workspaces
+        must not close it. Only close when this instance opened its own
+        connection (test fallback).
+        """
+        if getattr(self, "_owned_store", False) and self.layered_workspace is not None:
             self.layered_workspace.close()
             self.layered_workspace = None
 

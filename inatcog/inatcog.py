@@ -38,6 +38,7 @@ from .taxa import TaxonAutocompleteManager
 from .taxon_query import INatTaxonQuery
 from .users import INatUserTable
 from .workspace import LayeredContextWorkspace
+from .workspace_migrate import migrate_red_json_to_store
 
 _SCHEMA_VERSION = 4
 _DEVELOPER_BOT_IDS = [614037008217800707, 620938327293558794]
@@ -86,10 +87,24 @@ class INatCog(
         super().__init__()
         self.bot = bot
         self.config = Config.get_conf(self, identifier=1607)
-        self.workspace = LayeredContextWorkspace.__new__(LayeredContextWorkspace)
-        self.workspace.instance_name = data_manager.instance_name()
-        self.workspace.layered_workspace = None
-        self.workspace.cog = self
+        # Single shared LayeredWorkspace owned by the cog. Instance DB path
+        # mirrors the miner DB naming: workspace-<instance>.db when it exists.
+        from dronefly.core.constants import WORKSPACE_DB_PATH
+        from dronefly.core.models.workspace import LayeredWorkspace
+
+        instance_name = data_manager.instance_name()
+        base_ws_db = Path(WORKSPACE_DB_PATH)
+        instance_ws_db = base_ws_db.with_name(
+            f"{base_ws_db.stem}-{instance_name}{base_ws_db.suffix}"
+        )
+        ws_db_path = instance_ws_db if instance_ws_db.exists() else base_ws_db
+        self._layered_workspace = LayeredWorkspace.from_paths(ws_db_path)
+        self.workspace = LayeredContextWorkspace(
+            ctx=None,
+            cog=self,
+            layered_workspace=self._layered_workspace,
+            instance_name=instance_name,
+        )
         self.api = INatAPI()
         self.inat_client = iNatClient(loop=bot.loop, creds={"refresh": True})
         self.interactions = dict()
@@ -183,6 +198,18 @@ class INatCog(
             )
         await self.bot.wait_until_ready()
         await self._migrate_config(await self.config.schema_version(), _SCHEMA_VERSION)
+        # One-time Red JSON -> DB import (cookie-gated, safe to re-run).
+        try:
+            migrated = await migrate_red_json_to_store(
+                self._layered_workspace,
+                instance_name=data_manager.instance_name(),
+            )
+            if migrated:
+                logger.info("Red Config migrated to workspace DB")
+        except Exception:  # pragma: no cover - migration must not block startup
+            logger.exception(
+                "Red -> workspace DB migration failed; Red fallback active"
+            )
         await self._load_interactions()
         self._ready_event.set()
 
@@ -265,8 +292,12 @@ class INatCog(
                     None, self.taxon_autocomplete_manager.close
                 )
 
-            if getattr(self, "workspace", None) is not None:
-                self.workspace.close()
+            # Only the cog closes the shared store; per-context workspaces
+            # must not.
+            if getattr(self, "_layered_workspace", None) is not None:
+                self._layered_workspace.close()
+                self._layered_workspace = None
+                self.workspace.layered_workspace = None
 
             await self.api.session.close()
             self._cleaned_up = True

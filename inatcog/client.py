@@ -28,14 +28,23 @@ async def get_dronefly_ctx(
     red_ctx: commands.Context,
     user: Optional[Union[discord.Member, discord.User]] = None,
     anywhere=True,
+    *,
+    cog=None,
 ):
     """Build a Dronefly context backed by the writable workspace DB."""
 
     discord_user = user or red_ctx.author
     dronefly_user = await get_dronefly_user(red_ctx, discord_user, anywhere=anywhere)
+    # Share the cog's single LayeredWorkspace; never open a new connection.
+    if cog is not None and getattr(cog, "workspace", None) is not None:
+        workspace = cog.workspace
+        # Cog workspace is a LayeredContextWorkspace sharing the store.
+        if hasattr(workspace, "build_child"):
+            child = workspace.build_child(discord_user)
+            return DroneflyContext(author=dronefly_user, workspace=child)
     return DroneflyContext(
         author=dronefly_user,
-        workspace=LayeredContextWorkspace(red_ctx, discord_user),
+        workspace=LayeredContextWorkspace(red_ctx, discord_user, cog=cog),
     )
 
 
@@ -54,11 +63,16 @@ class iNatClient(CoreiNatClient):
         red_ctx: commands.Context,
         author: Optional[Union[discord.Member, discord.User]] = None,
         dronefly_ctx: Optional[DroneflyContext] = None,
+        *,
+        cog=None,
     ):
         """A client with both Red and Dronefly command contexts."""
         client = copy(self)
         client.red_ctx = red_ctx
+        if cog is not None:
+            client.cog = cog
+        ctx_cog = cog or getattr(red_ctx, "cog", None) or getattr(client, "cog", None)
         client.ctx = dronefly_ctx or await get_dronefly_ctx(
-            red_ctx, author or red_ctx.author
+            red_ctx, author or red_ctx.author, cog=ctx_cog
         )
         yield client
