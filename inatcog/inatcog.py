@@ -37,6 +37,7 @@ from .search import INatSiteSearch
 from .taxa import TaxonAutocompleteManager
 from .taxon_query import INatTaxonQuery
 from .users import INatUserTable
+from .workspace import LayeredContextWorkspace
 
 _SCHEMA_VERSION = 4
 _DEVELOPER_BOT_IDS = [614037008217800707, 620938327293558794]
@@ -85,6 +86,10 @@ class INatCog(
         super().__init__()
         self.bot = bot
         self.config = Config.get_conf(self, identifier=1607)
+        self.workspace = LayeredContextWorkspace.__new__(LayeredContextWorkspace)
+        self.workspace.instance_name = data_manager.instance_name()
+        self.workspace.layered_workspace = None
+        self.workspace.cog = self
         self.api = INatAPI()
         self.inat_client = iNatClient(loop=bot.loop, creds={"refresh": True})
         self.interactions = dict()
@@ -259,6 +264,9 @@ class INatCog(
                 await self.bot.loop.run_in_executor(
                     None, self.taxon_autocomplete_manager.close
                 )
+
+            if getattr(self, "workspace", None) is not None:
+                self.workspace.close()
 
             await self.api.session.close()
             self._cleaned_up = True

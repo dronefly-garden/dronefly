@@ -47,7 +47,7 @@ from ..users import get_inat_user
 from ..utils import cache_busting_id, get_valid_user_config, use_client
 
 from ..utils import find_guild_member_by_inat_id
-from ..workspace import ContextWorkspace
+from ..workspace import LayeredContextWorkspace
 
 
 class CommandsUser(INatEmbeds, MixinMeta):
@@ -57,15 +57,13 @@ class CommandsUser(INatEmbeds, MixinMeta):
         self,
         ctx,
         member: Optional[discord.Member],
-    ) -> ContextWorkspace:
-        """Build a ContextWorkspace scoped to the queried user and guild."""
+    ) -> LayeredContextWorkspace:
+        """Build a DB-backed workspace scoped to the queried user/guild."""
+
         target_discord_user = member or ctx.author
-        workspace = ContextWorkspace(ctx, discord_user=target_discord_user)
+        workspace = LayeredContextWorkspace(ctx, discord_user=target_discord_user)
         if ctx.guild:
             guild_events = await self.config.guild(ctx.guild).event_projects()
-            # Schema v5: the "ever" fallback is kept for the legacy dict
-            # shape only; a migrated store would supply the workspace's
-            # configured member_event via member_event_profile_kwargs().
             workspace.event_projects = (
                 guild_events
                 if guild_events
@@ -78,7 +76,7 @@ class CommandsUser(INatEmbeds, MixinMeta):
         ctx,
         member: Optional[discord.Member],
         inat_user,
-        workspace: ContextWorkspace,
+        workspace: LayeredContextWorkspace,
         *,
         user_ref: Optional[Union[str, int]] = None,
     ):
@@ -132,7 +130,7 @@ class CommandsUser(INatEmbeds, MixinMeta):
         error_msg = None
         async with ctx.typing():
             try:
-                probe_workspace = ContextWorkspace(ctx)
+                probe_workspace = LayeredContextWorkspace(ctx)
                 # Shared me/empty/`#<id>`/iNat login-or-id normalization; Discord
                 # member resolution remains frontend-specific.
                 reference = parse_user_reference(who)

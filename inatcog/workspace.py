@@ -18,7 +18,23 @@ from .utils import (
 
 
 class LayeredContextWorkspace(Workspace):
-    """Schema v5, DB-backed workspace adapter for the bot."""
+    """Schema v5, DB-backed workspace adapter for the bot.
+
+    This is the writable-workspace successor to ``ContextWorkspace``. It
+    keeps the cog-facing ``Workspace`` contract while using
+    ``dronefly.core.models.workspace.LayeredWorkspace`` as the source of
+    truth:
+
+    - ``get_event_projects()`` projects ``owns_event`` scopes and
+      ``kind="event"`` aliases into the legacy
+      ``{abbrev: cfg}`` shape consumed by query/discord helpers.
+    - ``is_member()`` delegates to ``LayeredWorkspace.is_member()`` with
+      the Discord user id -> local user scope mapping supplied by core.
+    - ``member_event_profile_kwargs()`` exposes the configured member
+      event abbrev/emoji.
+
+    Red ``Config`` remains only a migration/fallback source.
+    """
 
     def __init__(
         self,

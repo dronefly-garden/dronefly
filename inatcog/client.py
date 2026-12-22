@@ -9,7 +9,7 @@ from dronefly.core.clients.inat import iNatClient as CoreiNatClient
 from dronefly.core.models import Context as DroneflyContext
 from redbot.core import commands
 
-from .workspace import ContextWorkspace
+from .workspace import LayeredContextWorkspace
 from .utils import get_dronefly_user
 
 
@@ -29,12 +29,13 @@ async def get_dronefly_ctx(
     user: Optional[Union[discord.Member, discord.User]] = None,
     anywhere=True,
 ):
+    """Build a Dronefly context backed by the writable workspace DB."""
+
     discord_user = user or red_ctx.author
-    dronefly_user = await get_dronefly_user(
-        red_ctx, user or red_ctx.author, anywhere=anywhere
-    )
+    dronefly_user = await get_dronefly_user(red_ctx, discord_user, anywhere=anywhere)
     return DroneflyContext(
-        author=dronefly_user, workspace=ContextWorkspace(red_ctx, discord_user)
+        author=dronefly_user,
+        workspace=LayeredContextWorkspace(red_ctx, discord_user),
     )
 
 
