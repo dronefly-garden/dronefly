@@ -63,6 +63,9 @@ class CommandsUser(INatEmbeds, MixinMeta):
         workspace = ContextWorkspace(ctx, discord_user=target_discord_user)
         if ctx.guild:
             guild_events = await self.config.guild(ctx.guild).event_projects()
+            # Schema v5: the "ever" fallback is kept for the legacy dict
+            # shape only; a migrated store would supply the workspace's
+            # configured member_event via member_event_profile_kwargs().
             workspace.event_projects = (
                 guild_events
                 if guild_events
@@ -80,11 +83,13 @@ class CommandsUser(INatEmbeds, MixinMeta):
         user_ref: Optional[Union[str, int]] = None,
     ):
         """Make an embed for user including user stats via UserFormatter."""
+        member_event_kwargs = await workspace.member_event_profile_kwargs()
         profile = await build_user_profile(
             ctx.inat_client,
             inat_user,
             workspace,
             user_ref=user_ref,
+            **member_event_kwargs,
         )
         return make_user_embed(
             profile, description_prefix=f"{member.mention} is " if member else ""

@@ -102,8 +102,26 @@ class ContextWorkspace(Workspace):
                 pass
         return record
 
+    @property
+    def workspace_scope_key(self) -> tuple[str, str]:
+        """Schema v5 scope key for the current guild/workspace.
+
+        Discord guild ids are the workspace ids in schema v5 (matching the
+        Red importer and the workspace TOML layout).
+        """
+        guild_id = getattr(self.ctx.guild, "id", None) if self.ctx.guild else None
+        return (
+            ("workspace", str(guild_id))
+            if guild_id is not None
+            else ("workspace", "global")
+        )
+
     async def get_event_projects(self) -> dict[str, dict]:
-        """Return configured event projects for the current guild or hub server."""
+        """Return configured event projects for the current guild or hub server.
+
+        Red `Config` is still the authority during the migration; callers
+        that only need the legacy dict shape use this directly.
+        """
         guild = self.ctx.guild or await get_home_server(self.cog, self.discord_user)
         if not guild:
             return {}
@@ -117,7 +135,14 @@ class ContextWorkspace(Workspace):
         return event_projects or {}
 
     async def is_member(self, user: Union[str, int]) -> bool:
-        """Return True if user resolves to a registered member in the current guild."""
+        """Return True if user resolves to a registered member in the current guild.
+
+        Schema v5 note: in the migrated store, full membership is an active
+        membership in the workspace's `member_event` scope
+        (`LayeredWorkspace.is_member`). During the Red-config migration this
+        shim still answers from Discord guild membership, which is the
+        authority the cog has today.
+        """
         if not self.ctx.guild:
             return False
         try:
@@ -125,6 +150,18 @@ class ContextWorkspace(Workspace):
         except LookupError:
             return False
         return guild_member is not None
+
+    async def member_event_profile_kwargs(
+        self,
+    ) -> dict[str, Optional[str]]:
+        """Return member_event abbrev/emoji kwargs for `build_user_profile`.
+
+        This is the hook a schema v5 backend supplies: the workspace's
+        configured member event and its emoji. The Red shim has no
+        configured member event (it falls back to the legacy "ever"),
+        so it returns empty kwargs.
+        """
+        return {"member_event_abbrev": None, "member_event_emoji": None}
 
     async def user_id(
         self, user: Union[Member, User, str, int], anywhere: bool = True

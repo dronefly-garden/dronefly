@@ -98,6 +98,9 @@ async def test_make_user_embed_inlines_badge_for_member(ctx, member):
     member.id = 999
     cog = object.__new__(CommandsUser)
     workspace = MagicMock()
+    workspace.member_event_profile_kwargs = AsyncMock(
+        return_value={"member_event_abbrev": None, "member_event_emoji": None}
+    )
 
     with patch(
         "inatcog.commands.user.build_user_profile", AsyncMock(return_value=profile)
