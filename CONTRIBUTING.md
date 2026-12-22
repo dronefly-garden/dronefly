@@ -33,12 +33,32 @@ When a change spans multiple repositories:
 
 ## Development Tooling & Standards
 
-- **Python & Packaging:** Python 3.11+ managed with `uv` workspaces (`uv_build`).
+- **Python & Packaging:** Python 3.11 (pinned) managed with `uv` (`uv_build`).
 - **Code Style & Docstrings:** Format with `black`. Prefer NumPy-style docstrings on public classes, functions, and cross-repo interfaces.
 - **Linting & Security:** Run `flake8`, `pylint`, and `bandit` via `pre-commit` (`.pre-commit-config.yaml`).
-- **Testing:** Run `pytest` unit tests (`uv run pytest`); existing suites also use `unittest` and `unittest-mock`.
+- **Testing:** Pure pytest (`def test_*` functions and fixtures, bare `assert`); `unittest.mock` is fine,
+  `unittest.TestCase` is not. Run the suite of the repo you changed (`uv run pytest` from that repo).
 - **Documentation:** Sphinx / Read the Docs (`dronefly-doc`).
+- **Line endings:** some files are committed with CRLF; preserve existing endings (do not normalise
+  whole files).
 - **Commits:** Prefer small, tightly scoped pull requests with clear commit messages (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).
+
+## Repository notes
+
+- State lives in `dronefly-core`'s SQLite workspace DB (`~/.local/share/dronefly-core/workspace.db`,
+  or `workspace-<instance>.db`). The Red `Config` import runs once, gated by the
+  `red_import_done` setting; do not delete the DB to re-run it.
+- Member badges and full-member write permissions are computed, never stored: live Discord guild
+  member + active `known_in` workspace membership + iNat observed-by for the workspace's
+  `member_event` project. `known_all` never confers them, and a workspace without `member_event`
+  has no badge.
+- The iNat project record is fetched on demand through `INatAPI` (`cog.api.get_projects`); the
+  pyinaturalist clients (`cog.inat_client`, `ctx.inat_client`) hold no project cache.
+- Cog tests live in `inatcog/tests`; run `uv run pytest` from this repository.
+- Many files here are committed with CRLF; preserve existing line endings (check
+  `git ls-files --eol <path>`).
+- Internal planning notes (`core-writable-workspace.md`, `workspace-toml-schema.md`) live in the
+  `dronefly-monorepo` checkout used for development.
 
 ## Donations
 
