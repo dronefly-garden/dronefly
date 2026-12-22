@@ -94,22 +94,11 @@ class CommandsUser(INatEmbeds, MixinMeta):
         client = getattr(ctx, "inat_client", None) if ctx else None
         if guild is not None:
             discord_guild_member = guild.get_member
-        if client is not None:
-
-            async def _observed_by_ids(project_id: int) -> list[int]:
-                # Use cached iNat projects; event join/leave refresh the cache
-                # so this stays current without a second fetch.
-                projects_by_id = getattr(client, "projects_cache", {}) or {}
-                record = projects_by_id.get(project_id) or projects_by_id.get(
-                    str(project_id)
-                )
-                if not record or not record.get("results"):
-                    return []
-                from dronefly.core.models.project import UserProject
-
-                return UserProject.from_json(record["results"][0]).observed_by_ids()
-
-            project_observed_by_ids = _observed_by_ids
+            # iNat authority: the workspace fetches the member-event project
+            # on demand; the pyinaturalist client has no project cache.
+            project_observed_by_ids = getattr(
+                workspace, "project_observed_by_ids", None
+            )
 
         profile = await build_user_profile(
             client,
@@ -161,7 +150,9 @@ class CommandsUser(INatEmbeds, MixinMeta):
         error_msg = None
         async with ctx.typing():
             try:
-                probe_workspace = LayeredContextWorkspace(ctx)
+                # Share the cog's single LayeredWorkspace instead of opening
+                # a second connection just to resolve the user reference.
+                probe_workspace = await self._build_lookup_workspace(ctx, None)
                 # Shared me/empty/`#<id>`/iNat login-or-id normalization; Discord
                 # member resolution remains frontend-specific.
                 reference = parse_user_reference(who)

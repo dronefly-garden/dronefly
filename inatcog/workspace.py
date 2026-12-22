@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 from typing import Optional, Union
 
@@ -5,16 +6,19 @@ from discord import Member, User
 from redbot.core.commands import Context
 
 from dronefly.core.models import Workspace
+from dronefly.core.models.project import UserProject
 from dronefly.discord.users import resolve_user_context as resolve_discord_user_context
 
 from .utils import get_cog
+
+logger = logging.getLogger("red.dronefly." + __name__)
 
 
 class LayeredContextWorkspace(Workspace):
     """Schema v5, DB-backed workspace adapter for the bot.
 
-    This is the writable-workspace successor to ``ContextWorkspace``. It
-    keeps the cog-facing ``Workspace`` contract while using
+    This is the writable-workspace successor to the legacy Red ``Config``
+    adapter. It keeps the cog-facing ``Workspace`` contract while using
     ``dronefly.core.models.workspace.LayeredWorkspace`` as the source of
     truth:
 
@@ -183,6 +187,31 @@ class LayeredContextWorkspace(Workspace):
         layered = self.ensure_layered_workspace()
         return await layered.get_event_projects(scope_key=self.workspace_scope_key)
 
+    async def project_observed_by_ids(self, project_id: int) -> list[int]:
+        """Return the iNat project's observed-by user ids.
+
+        iNat is the authority for member-event project membership. The
+        project is fetched on demand through the cog's ``INatAPI``: its
+        per-id cache makes repeat badge checks cheap, and a cold cache (the
+        first command after a restart) still resolves. The pyinaturalist
+        client carries no project cache. Lookup failure fails closed so a
+        badge never breaks the user command.
+        """
+
+        api = getattr(getattr(self, "cog", None), "api", None)
+        get_projects = getattr(api, "get_projects", None)
+        if not callable(get_projects):
+            return []
+        try:
+            record = await get_projects(int(project_id))
+        except LookupError as err:
+            logger.warning("iNat project %s lookup failed: %s", project_id, err)
+            return []
+        results = (record or {}).get("results") or []
+        if not results:
+            return []
+        return UserProject.from_json(results[0]).observed_by_ids()
+
     async def is_member(
         self,
         user_ref: Union[str, int],
@@ -203,16 +232,13 @@ class LayeredContextWorkspace(Workspace):
         * iNat supplies observed-by user ids for the member-event project
           (``ever`` / ``member_event``) on the workspace scope.
 
-        All three must hold. Discord's ``guild.get_member`` and iNat's
-        ``observed_by_ids`` are injected by the bot's client/context
-        layer. If callbacks are missing, the check fails closed.
+        All three must hold. Discord's ``guild.get_member`` comes from the
+        command context; iNat's ``observed_by_ids`` is fetched on demand via
+        :meth:`project_observed_by_ids`. Callers may inject either callback.
+        If both are missing, the check fails closed.
         """
         layered = self.ensure_layered_workspace()
-        workspace_key = (
-            self.workspace_scope_key
-            if getattr(self, "workspace_scope_key", None) is not None
-            else ("workspace", "global")
-        )
+        workspace_key = self.workspace_scope_key
         if scope_key is not None:
             workspace_key = scope_key
         if discord_guild_member is None:
@@ -222,30 +248,15 @@ class LayeredContextWorkspace(Workspace):
                 def discord_guild_member(discord_id):  # type: ignore[no-redef]
                     return ctx_guild.get_member(discord_id)
 
-        if project_observed_by_ids is None and getattr(self, "cog", None) is not None:
-            cog_client = getattr(self.cog, "inat_client", None)
-            if cog_client is not None:
+        if project_observed_by_ids is None:
+            project_observed_by_ids = self.project_observed_by_ids
 
-                def project_observed_by_ids(project_id):  # type: ignore[no-redef]
-                    cached = getattr(cog_client, "projects_cache", {}) or {}
-                    record = cached.get(project_id) or cached.get(str(project_id))
-                    if not record or not record.get("results"):
-                        return []
-                    from dronefly.core.models.project import UserProject
-
-                    return UserProject.from_json(record["results"][0]).observed_by_ids()
-
-        try:
-            return await layered.is_member(
-                user_ref,
-                scope_key=workspace_key,
-                discord_guild_member=discord_guild_member,
-                project_observed_by_ids=project_observed_by_ids,
-            )
-        except TypeError:
-            # Fallback for core < 0.5.4.dev7 in the current venv; computed
-            # membership requires the new authority callbacks.
-            return False
+        return await layered.is_member(
+            user_ref,
+            scope_key=workspace_key,
+            discord_guild_member=discord_guild_member,
+            project_observed_by_ids=project_observed_by_ids,
+        )
 
     async def member_event_profile_kwargs(
         self,
@@ -305,50 +316,3 @@ class LayeredContextWorkspace(Workspace):
         if getattr(self, "_owned_store", False) and self.layered_workspace is not None:
             self.layered_workspace.close()
             self.layered_workspace = None
-
-
-class ContextWorkspace(Workspace):
-    """Compatibility shim kept until legacy callers are removed.
-
-    Schema v5 callers use :class:`LayeredContextWorkspace`.
-    """
-
-    def __init__(self, ctx: Context | None = None, discord_user=None):
-        super().__init__()
-        self.ctx = ctx
-        self.cog = get_cog(ctx) if ctx is not None else None
-        self.discord_user = discord_user
-        if self.discord_user is None and ctx is not None:
-            self.discord_user = ctx.author
-
-    @classmethod
-    async def from_context(cls, ctx, discord_user=None):
-        return cls(ctx, discord_user=discord_user)
-
-    async def resolve_user_context(self, _user=None, anywhere: bool = True):
-        raise LookupError("iNat member is not known.")
-
-    async def user(self, _name_or_id: Union[str, int]) -> Optional[dict]:
-        return None
-
-    @property
-    def workspace_scope_key(self):
-        return ("workspace", "global")
-
-    async def get_event_projects(self) -> dict[str, dict]:
-        return {}
-
-    async def is_member(self, _user: Union[str, int]) -> bool:
-        return False
-
-    async def member_event_profile_kwargs(self):
-        return {"member_event_abbrev": None, "member_event_emoji": None}
-
-    async def user_id(self, _user):
-        return None
-
-    async def place_id(self, _abbrev: str, _discord_user=None):
-        return None
-
-    async def project_id(self, _abbrev: str, _discord_user=None):
-        return None

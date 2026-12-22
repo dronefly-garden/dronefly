@@ -48,8 +48,16 @@ async def _can_manage(ctx: commands.Context, what: str, dm_allowed: False) -> bo
     if workspace is not None and hasattr(workspace, "is_member"):
         # Full member (Discord authority + known_in + main event) grants
         # shared-resource writes (place/project aliases). It does not grant
-        # user-management; that stays role-gated.
-        if what in ("places", "projects") and await workspace.is_member(ctx.author.id):
+        # user-management; that stays role-gated. The cog holder has no
+        # command context, so build a child for this guild's scope.
+        member_workspace = (
+            workspace.build_child(ctx.author, ctx=ctx)
+            if hasattr(workspace, "build_child")
+            else workspace
+        )
+        if what in ("places", "projects") and await member_workspace.is_member(
+            ctx.author.id
+        ):
             return True
     guild_config = cog.config.guild(guild)
     role_id = await guild_config.get_raw(f"manage_{what}_role")
