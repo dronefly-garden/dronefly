@@ -492,7 +492,7 @@ dev = [
 requires-dist = [
     { name = "aiohttp-retry", specifier = ">=2.4.5,<3" },
     { name = "aiolimiter", specifier = ">=1.0.0,<2" },
-    { name = "dronefly-discord", specifier = "==0.2.4.dev5" },
+    { name = "dronefly-discord", specifier = "==0.2.4.dev6" },
     { name = "dronefly-miner", specifier = ">=0.2.1.dev1" },
     { name = "ebird-api", specifier = ">=3.0.6,<4" },
     { name = "filelock", specifier = ">=4.3.2,<5" },
@@ -513,7 +513,7 @@ dev = [
 
 [[package]]
 name = "dronefly-core"
-version = "0.5.4.dev5"
+version = "0.5.4.dev6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "dateparser" },
@@ -526,14 +526,14 @@ dependencies = [
     { name = "soupsieve" },
     { name = "tomlkit" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b1/01/0b4e2d5510ca55c229dbcd62d32e7fa37f02add83d4421bb3473b2f9c21f/dronefly_core-0.5.4.dev5.tar.gz", hash = "sha256:3f6c34b36cdb6c9a2e71c4471fb7c834fcf44a282ac3af78451ea436448ee19c", size = 63593, upload-time = "2026-12-04T20:09:30.59Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/33/6e/2afa7193af12be4c181db8c6b748c69288fb94e2f64d68afb80de047f505/dronefly_core-0.5.4.dev6.tar.gz", hash = "sha256:6fcc7316c1bbce28dc8e825f6dadc4bbe04c49da81d8b82debe7d1f917d1b95f", size = 96069, upload-time = "2026-12-22T13:22:02.575Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/41/71/c8a1eed130a1c9ce0f755267b373280f402c30075b8929bfa2d5fbcf67f6/dronefly_core-0.5.4.dev5-py3-none-any.whl", hash = "sha256:5fef03925fc3667ed9379ad50be0a1516f0d5d2750d4e90bae3a7afb92e50cd8", size = 80162, upload-time = "2026-12-04T20:09:29.584Z" },
+    { url = "https://files.pythonhosted.org/packages/b4/ca/838e68ae3c08942c1d8233ab94971f1de7f602eb2a5abf1d4ec96c526ee8/dronefly_core-0.5.4.dev6-py3-none-any.whl", hash = "sha256:209712b7b38280ddbd6ccad91e7794d5703f78be19bba075f3cea8d77409f2c9", size = 115691, upload-time = "2026-12-22T13:22:01.491Z" },
 ]
 
 [[package]]
 name = "dronefly-discord"
-version = "0.2.4.dev5"
+version = "0.2.4.dev6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "discord-py" },
@@ -541,9 +541,9 @@ dependencies = [
     { name = "inflect" },
     { name = "pyinaturalist" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/47/cc/aa396c6b29444b5c5046e85c3e84f5582a2c43ce75e879db948c1ac96de3/dronefly_discord-0.2.4.dev5.tar.gz", hash = "sha256:89faabd3c5b1e2a4a4a717423ea5dcd9a01e685c48ede39108f1f84701025c06", size = 19134, upload-time = "2026-12-04T20:11:16.449Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/90/b1/80315ac93e45fbf763b2ed5ca09cbb5e8d11b1cadf6839de4f55f9c311a8/dronefly_discord-0.2.4.dev6.tar.gz", hash = "sha256:96d911652e39753ac68a6d90a9758f3aae8b39e276ea61844d6c9471fe9c95b4", size = 20725, upload-time = "2026-12-22T13:22:29.943Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/eb/a1/105fb201d30e60bdbace5d6178ccdb6cf28474c98c79617e27ea29f476b9/dronefly_discord-0.2.4.dev5-py3-none-any.whl", hash = "sha256:a5f610edab3b49badef333fda56b5c233ea3601ceb4141c9618f83995620aaca", size = 21623, upload-time = "2026-12-04T20:11:15.371Z" },
+    { url = "https://files.pythonhosted.org/packages/de/60/a83919b034a7ef02b81f40ed2b9c5f4edd192d2ae65ad9cdaccbe59d8fa7/dronefly_discord-0.2.4.dev6-py3-none-any.whl", hash = "sha256:f34bf887878d5b3a10bee40f0534f874f1316a0033d83e861c51fa5f9c9b47d0", size = 23177, upload-time = "2026-12-22T13:22:29.146Z" },
 ]
 
 [[package]]

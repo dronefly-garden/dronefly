@@ -38,6 +38,7 @@ from .taxa import TaxonAutocompleteManager
 from .taxon_query import INatTaxonQuery
 from .users import INatUserTable
 from .workspace import LayeredContextWorkspace
+from .store import WorkspaceConfig
 from .workspace_migrate import migrate_red_json_to_store
 
 _SCHEMA_VERSION = 4
@@ -86,7 +87,7 @@ class INatCog(
     def __init__(self, bot: commands.Bot):
         super().__init__()
         self.bot = bot
-        self.config = Config.get_conf(self, identifier=1607)
+        self.red_config = Config.get_conf(self, identifier=1607)
         # Single shared LayeredWorkspace owned by the cog. Instance DB path
         # mirrors the miner DB naming: workspace-<instance>.db when it exists.
         from dronefly.core.constants import WORKSPACE_DB_PATH
@@ -99,6 +100,9 @@ class INatCog(
         )
         ws_db_path = instance_ws_db if instance_ws_db.exists() else base_ws_db
         self._layered_workspace = LayeredWorkspace.from_paths(ws_db_path)
+        self.config = WorkspaceConfig(
+            self._layered_workspace, legacy_config=self.red_config
+        )
         self.workspace = LayeredContextWorkspace(
             ctx=None,
             cog=self,
@@ -197,7 +201,9 @@ class INatCog(
                 None, self.taxon_autocomplete_manager.warm_up
             )
         await self.bot.wait_until_ready()
-        await self._migrate_config(await self.config.schema_version(), _SCHEMA_VERSION)
+        await self._migrate_config(
+            await self.red_config.schema_version(), _SCHEMA_VERSION
+        )
         # One-time Red JSON -> DB import (cookie-gated, safe to re-run).
         try:
             migrated = await migrate_red_json_to_store(
@@ -227,25 +233,29 @@ class INatCog(
             # re-register each user, or the user must `[p]user set known
             # true` to be known in other servers.
             if self.bot.user.id in _DEVELOPER_BOT_IDS:
-                all_users = await self.config.all_users()
+                all_users = await self.red_config.all_users()
                 for user_id, user_value in all_users.items():
                     if user_value["inat_user_id"]:
-                        await self.config.user_from_id(int(user_id)).known_in.set(
+                        await self.red_config.user_from_id(int(user_id)).known_in.set(
                             [_INAT_GUILD_ID]
                         )
-            await self.config.schema_version.set(2)
+            await self.red_config.schema_version.set(2)
 
         if from_version < 3 <= to_version:
             # User projects have been renamed to event projects, have changed
             # from a single string value to dict, are keyed by abbrev instead of
             # project id, and have optional creds and role attributes.
             # - see Issue #161
-            all_guilds = await self.config.all_guilds()
+            all_guilds = await self.red_config.all_guilds()
             for guild_id, guild_value in all_guilds.items():
                 user_projects = guild_value["user_projects"]
                 if user_projects:
-                    await self.config.guild_from_id(int(guild_id)).user_projects.clear()
-                    await self.config.guild_from_id(int(guild_id)).event_projects.set(
+                    await self.red_config.guild_from_id(
+                        int(guild_id)
+                    ).user_projects.clear()
+                    await self.red_config.guild_from_id(
+                        int(guild_id)
+                    ).event_projects.set(
                         {
                             user_projects[project_id]: {
                                 "project_id": project_id,
@@ -255,7 +265,7 @@ class INatCog(
                             for project_id in user_projects
                         }
                     )
-            await self.config.schema_version.set(3)
+            await self.red_config.schema_version.set(3)
 
         if from_version < 4 <= to_version:
             # - The short-lived "creds" attribute has been removed. When we later introduced
@@ -264,11 +274,13 @@ class INatCog(
             # - A new boolean "main" has been added. All existing events are set to main=True,
             #   but event projects added hereafter via `[p]inat set event` default to main=False.
             # - A new string "teams" has been added to support team events.
-            all_guilds = await self.config.all_guilds()
+            all_guilds = await self.red_config.all_guilds()
             for guild_id, guild_value in all_guilds.items():
                 event_projects = guild_value["event_projects"]
                 if event_projects:
-                    await self.config.guild_from_id(int(guild_id)).event_projects.set(
+                    await self.red_config.guild_from_id(
+                        int(guild_id)
+                    ).event_projects.set(
                         {
                             abbrev: {
                                 "project_id": event_projects[abbrev]["project_id"],
@@ -279,7 +291,7 @@ class INatCog(
                             for abbrev in event_projects
                         }
                     )
-            await self.config.schema_version.set(4)
+            await self.red_config.schema_version.set(4)
 
     async def cog_unload(self):
         """Cleanup when the cog unloads."""

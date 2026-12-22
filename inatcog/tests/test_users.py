@@ -1,6 +1,5 @@
-"""Test inatcog.workspace.ContextWorkspace membership resolution."""
+"""Test the DB-backed workspace membership and embed badge paths."""
 
-from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import discord
@@ -9,8 +8,9 @@ from pyinaturalist.models import User as INatUser
 
 from dronefly.core.formatters.generic import DEFAULT_MASTER_PROJECT_EMOJI
 from dronefly.core.models.stats import ProjectUserStats, StatCount, UserProfile
-
-from inatcog.workspace import ContextWorkspace, LayeredContextWorkspace
+from dronefly.core.models.workspace import LayeredWorkspace
+from inatcog.store import WorkspaceConfig
+from inatcog.workspace import LayeredContextWorkspace
 
 
 def make_ctx(guild=None):
@@ -25,14 +25,6 @@ def make_member(member_id, guild):
     member.id = member_id
     member.guild = guild
     return member
-
-
-def fake_valid_user_config(user_cfg):
-    @asynccontextmanager
-    async def _valid_user_config(_cog_or_ctx, _user, anywhere=True):
-        yield user_cfg
-
-    return _valid_user_config
 
 
 @pytest.fixture
@@ -56,12 +48,25 @@ def ctx(guild, member):
 
 @pytest.fixture
 def layered_store():
-    try:
-        from dronefly.core.models.workspace import LayeredWorkspace
-    except Exception:
-        pytest.skip("dronefly-core LayeredWorkspace is unavailable")
-
     store = LayeredWorkspace.from_paths(":memory:")
+    cfg = WorkspaceConfig(store)
+    cfg.register_global(home=97394, schema_version=4)
+    cfg.register_guild(
+        home=97394,
+        server=None,
+        places={},
+        projects={},
+        event_projects={},
+    )
+    cfg.register_channel(autoobs=None, autoobs_preview=None, dot_taxon=None)
+    cfg.register_member(auto_respond=None)
+    cfg.register_user(
+        home=None,
+        inat_user_id=None,
+        known_in=[],
+        known_all=False,
+        lang=None,
+    )
     return store
 
 
@@ -109,27 +114,16 @@ async def test_layered_context_workspace_event_projects_and_member(ctx, layered_
 
 
 @pytest.mark.asyncio(loop_scope="session")
-async def test_is_member_accepts_numeric_discord_id(ctx, member):
-    user_cfg = MagicMock()
-    user_cfg.inat_user_id = AsyncMock(return_value=545640)
-
-    workspace = ContextWorkspace(ctx)
-    with patch("inatcog.workspace.valid_user_config", fake_valid_user_config(user_cfg)):
-        assert await workspace.is_member(member.id) is True
-
-
-@pytest.mark.asyncio(loop_scope="session")
-async def test_is_member_false_for_unregistered_discord_id(ctx, member):
-    workspace = ContextWorkspace(ctx)
-    with patch("inatcog.workspace.valid_user_config", fake_valid_user_config(None)):
-        assert await workspace.is_member(member.id) is False
-
-
-@pytest.mark.asyncio(loop_scope="session")
-async def test_is_member_false_without_guild():
-    ctx = make_ctx(guild=None)
-    workspace = ContextWorkspace(ctx)
-    assert await workspace.is_member(10**16 + 42) is False
+async def test_is_member_false_without_guild(layered_store):
+    store = layered_store
+    try:
+        ctx = make_ctx(guild=None)
+        workspace = LayeredContextWorkspace(
+            ctx, layered_workspace=store, cog=MagicMock()
+        )
+        assert await workspace.is_member(10**16 + 42) is False
+    finally:
+        store.close()
 
 
 @pytest.mark.asyncio(loop_scope="session")
