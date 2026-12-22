@@ -40,11 +40,18 @@ async def get_dronefly_ctx(
         workspace = cog.workspace
         # Cog workspace is a LayeredContextWorkspace sharing the store.
         if hasattr(workspace, "build_child"):
-            child = workspace.build_child(discord_user)
+            child = workspace.build_child(discord_user, ctx=red_ctx)
             return DroneflyContext(author=dronefly_user, workspace=child)
     return DroneflyContext(
         author=dronefly_user,
-        workspace=LayeredContextWorkspace(red_ctx, discord_user, cog=cog),
+        workspace=LayeredContextWorkspace(
+            red_ctx,
+            discord_user,
+            cog=cog,
+            layered_workspace=(
+                getattr(cog, "workspace", None) and cog.workspace.layered_workspace
+            ),
+        ),
     )
 
 

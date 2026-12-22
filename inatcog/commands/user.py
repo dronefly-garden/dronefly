@@ -65,10 +65,16 @@ class CommandsUser(INatEmbeds, MixinMeta):
         ``get_event_projects`` is overridden.
         """
         target_discord_user = member or ctx.author
-        cog = getattr(self, "workspace", None)
-        if cog is not None and hasattr(cog, "build_child"):
-            return cog.build_child(target_discord_user)
-        return LayeredContextWorkspace(ctx, discord_user=target_discord_user)
+        cog_holder = getattr(self, "workspace", None)
+        if cog_holder is not None and hasattr(cog_holder, "build_child"):
+            holder = cog_holder
+            # build_child resolves to the command context; pass the reply
+            # user explicitly.
+            return holder.build_child(target_discord_user, ctx=ctx)
+        return LayeredContextWorkspace(
+            ctx,
+            discord_user=target_discord_user,
+        )
 
     async def make_user_embed(
         self,

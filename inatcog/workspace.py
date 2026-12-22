@@ -101,14 +101,15 @@ class LayeredContextWorkspace(Workspace):
         """Return the shared LayeredWorkspace without opening a new one."""
         return self.ensure_layered_workspace()
 
-    def build_child(self, discord_user=None):
+    def build_child(self, discord_user=None, *, ctx=None):  # noqa: F811
         """Return a new context workspace sharing the same store.
 
-        The child carries the current command context; the holder built at
-        cog load time has ``ctx=None``.
+        The cog builds its holder once at load time with ``ctx=None``; the
+        child carries the command context (``ctx`` or the holder's own
+        ctx) so ``workspace_scope_key`` resolves to this guild's workspace.
         """
         return LayeredContextWorkspace(
-            self.ctx,
+            self.ctx if ctx is None else ctx,
             discord_user=discord_user or self.discord_user,
             cog=self.cog,
             layered_workspace=self.layered_workspace,
