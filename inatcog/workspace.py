@@ -33,19 +33,26 @@ class LayeredContextWorkspace(Workspace):
 
     def __init__(
         self,
-        ctx: Context,
+        ctx: Context | None = None,
         discord_user: Optional[Union[Member, User]] = None,
         cog=None,
         *,
         layered_workspace=None,
         instance_name: Optional[str] = None,
     ):
-        """Initialize with a Red context and optional injected store."""
+        """Initialize with a Red context and optional injected store.
+
+        ``ctx`` is optional: the cog builds a context-free holder at load
+        time (there is no command context yet) and passes it to every
+        per-command ``LayeredContextWorkspace`` via ``build_child``.
+        """
 
         super().__init__()
         self.ctx = ctx
-        self.cog = cog or get_cog(ctx)
-        self.discord_user = discord_user or self.ctx.author
+        self.cog = cog or get_cog(ctx) if ctx is not None else cog
+        self.discord_user = discord_user
+        if self.discord_user is None and ctx is not None:
+            self.discord_user = ctx.author
         self.layered_workspace = layered_workspace
         self.instance_name = instance_name
 
@@ -53,7 +60,9 @@ class LayeredContextWorkspace(Workspace):
     def workspace_scope_key(self) -> tuple[str, str]:
         """Return the guild's schema v5 workspace scope key."""
 
-        guild_id = getattr(self.ctx.guild, "id", None) if self.ctx.guild else None
+        if self.ctx is None or self.ctx.guild is None:
+            return ("workspace", "global")
+        guild_id = getattr(self.ctx.guild, "id", None)
         return (
             ("workspace", str(guild_id))
             if guild_id is not None
@@ -92,7 +101,11 @@ class LayeredContextWorkspace(Workspace):
         return self.ensure_layered_workspace()
 
     def build_child(self, discord_user=None):
-        """Return a new context workspace sharing the same store."""
+        """Return a new context workspace sharing the same store.
+
+        The child carries the current command context; the holder built at
+        cog load time has ``ctx=None``.
+        """
         return LayeredContextWorkspace(
             self.ctx,
             discord_user=discord_user or self.discord_user,
@@ -184,11 +197,13 @@ class ContextWorkspace(Workspace):
     Schema v5 callers use :class:`LayeredContextWorkspace`.
     """
 
-    def __init__(self, ctx: Context, discord_user=None):
+    def __init__(self, ctx: Context | None = None, discord_user=None):
         super().__init__()
         self.ctx = ctx
-        self.cog = get_cog(ctx)
-        self.discord_user = discord_user or self.ctx.author
+        self.cog = get_cog(ctx) if ctx is not None else None
+        self.discord_user = discord_user
+        if self.discord_user is None and ctx is not None:
+            self.discord_user = ctx.author
 
     @classmethod
     async def from_context(cls, ctx, discord_user=None):

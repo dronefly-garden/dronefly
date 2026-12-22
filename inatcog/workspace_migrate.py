@@ -3,9 +3,9 @@
 The bot loads a single shared ``LayeredWorkspace`` for the cog instance.
 On first load (when the DB has no ``red_import_done`` cookie), it builds a
 bundle from Red's ``settings.json`` via ``red_json_importer`` and applies
-it with ``WorkspaceController.apply_bundle``. After that Red Config is a
-read-only fallback (``ContextWorkspace`` / ``red_fallback``) until the
-cutover is complete.
+it with ``WorkspaceController.apply_bundle``. The store is then the only
+source of truth; Red Config is used only by the pre-DB schema 2 -> 4
+migration.
 """
 
 import asyncio
@@ -38,8 +38,7 @@ async def migrate_red_json_to_store(store, *, instance_name: str) -> bool:
         logger.warning("Red settings.json not found for migration: %s", exc)
         return False
 
-    await asyncio.to_thread
-    bundle = build_from_red_settings_json(settings_path)
+    bundle = await asyncio.to_thread(build_from_red_settings_json, settings_path)
     if not bundle.scopes:
         return False
 

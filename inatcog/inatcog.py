@@ -204,7 +204,10 @@ class INatCog(
         await self._migrate_config(
             await self.red_config.schema_version(), _SCHEMA_VERSION
         )
-        # One-time Red JSON -> DB import (cookie-gated, safe to re-run).
+        # One-time Red JSON -> DB import (cookie-gated, safe to re-run). The
+        # store is the only source of truth after this; a failure here leaves
+        # the cog running against the (possibly empty) DB, so log and let the
+        # command surface the missing data instead of aborting startup.
         try:
             migrated = await migrate_red_json_to_store(
                 self._layered_workspace,
@@ -212,10 +215,8 @@ class INatCog(
             )
             if migrated:
                 logger.info("Red Config migrated to workspace DB")
-        except Exception:  # pragma: no cover - migration must not block startup
-            logger.exception(
-                "Red -> workspace DB migration failed; Red fallback active"
-            )
+        except Exception:  # pragma: no cover
+            logger.exception("Red -> workspace DB migration failed")
         await self._load_interactions()
         self._ready_event.set()
 
