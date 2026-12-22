@@ -5,6 +5,7 @@ from discord import Member, User
 from redbot.core.commands import Context
 
 from dronefly.core.models import Workspace
+from dronefly.discord.users import resolve_user_context as resolve_discord_user_context
 
 from .utils import get_cog
 
@@ -113,6 +114,67 @@ class LayeredContextWorkspace(Workspace):
             layered_workspace=self.layered_workspace,
             instance_name=self.instance_name,
         )
+
+    async def resolve_user_context(
+        self,
+        user: Union[Member, User, str, int, None] = None,
+        anywhere: bool = True,
+    ) -> tuple[Union[int, str], Optional[Member]]:
+        """Resolve an iNat user id/login and optional guild Member.
+
+        The Discord-side matching (mention/id/username, numeric iNat ids,
+        string fallback) lives in ``dronefly.discord.users``; here we
+        inject the DB lookups: the user is known in the current workspace
+        when they have a workspace membership or ``known_all``, and the
+        reverse iNat -> member lookup matches profiles known in this guild.
+        """
+
+        async def user_config_lookup(
+            discord_user: Union[Member, User], anywhere: bool
+        ) -> Optional[Union[int, str]]:
+            layer = self.ensure_layered_workspace()
+            scope = await layer.resolve_local_user(discord_user.id)
+            if scope is None:
+                return None
+            profile = await layer.get_user_profile(scope)
+            if profile is None or profile.inat_user_id is None:
+                return None
+            if anywhere:
+                return profile.inat_user_id
+            memberships = await layer.list_memberships_for_member(
+                scope, scope_namespace="workspace"
+            )
+            known_here = any(
+                m.active
+                and m.scope_key is not None
+                and m.scope_key == self.workspace_scope_key
+                for m in memberships
+            ) or bool(profile.known_all)
+            return profile.inat_user_id if known_here else None
+
+        async def find_member_by_inat_id(guild, inat_user_id: int):
+            # Reverse lookup goes through the adapter's all_users, whose
+            # known_in/known_all now come from the DB.
+            from .utils import find_guild_member_by_inat_id as _find
+
+            if self.cog is not None:
+                return await _find(self.cog, guild, inat_user_id)
+            return None
+
+        value = user if user is not None else self.discord_user
+        try:
+            return await resolve_discord_user_context(
+                self.ctx,
+                value,
+                default_user=self.discord_user,
+                user_config_lookup=user_config_lookup,
+                anywhere=anywhere,
+                find_member_by_inat_id=find_member_by_inat_id,
+            )
+        except LookupError:
+            raise
+        except Exception as exc:  # pragma: no cover - surface as LookupError
+            raise LookupError("iNat member is not known.") from exc
 
     async def get_event_projects(self) -> dict[str, dict]:
         """Project schema v5 event scopes into the legacy event dict shape."""
