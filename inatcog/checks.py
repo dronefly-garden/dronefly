@@ -1,4 +1,5 @@
 """Checks for iNatcog."""
+
 from redbot.core import commands
 from .utils import get_cog, has_valid_user_config
 
@@ -43,6 +44,13 @@ async def _can_manage(ctx: commands.Context, what: str, dm_allowed: False) -> bo
         return True
 
     cog = get_cog(ctx)
+    workspace = getattr(cog, "workspace", None)
+    if workspace is not None and hasattr(workspace, "is_member"):
+        # Full member (Discord authority + known_in + main event) grants
+        # shared-resource writes (place/project aliases). It does not grant
+        # user-management; that stays role-gated.
+        if what in ("places", "projects") and await workspace.is_member(ctx.author.id):
+            return True
     guild_config = cog.config.guild(guild)
     role_id = await guild_config.get_raw(f"manage_{what}_role")
     if not role_id:

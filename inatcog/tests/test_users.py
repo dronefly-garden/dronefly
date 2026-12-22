@@ -87,7 +87,8 @@ async def test_layered_context_workspace_event_projects_and_member(ctx, layered_
         await store.set_setting(event_key, "main", True)
         await store.set_setting(event_key, "emoji", "🦆")
         await store.set_alias(event_key, "event", "ever", target_id=29487, metadata={})
-        await store.upsert_membership(event_key, user_key, role="member", active=True)
+        await store.upsert_user_profile(user_key, inat_user_id=545640, known_all=False)
+        await store.upsert_membership(scope_key, user_key, role="member", active=True)
 
         workspace = LayeredContextWorkspace(
             ctx, layered_workspace=store, cog=MagicMock()
@@ -103,8 +104,40 @@ async def test_layered_context_workspace_event_projects_and_member(ctx, layered_
                 "message": None,
             }
         }
-        assert await workspace.is_member("42") is True
-        assert await workspace.is_member("43") is False
+        assert (
+            await workspace.is_member(
+                "42",
+                discord_guild_member=lambda _id: True,
+                project_observed_by_ids=lambda _pid: [545640],
+            )
+            is True
+        )
+        assert (
+            await workspace.is_member(
+                "42",
+                discord_guild_member=lambda _id: None,
+                project_observed_by_ids=lambda _pid: [545640],
+            )
+            is False
+        )
+        assert (
+            await workspace.is_member(
+                "42",
+                discord_guild_member=lambda _id: True,
+                project_observed_by_ids=lambda _pid: [],
+            )
+            is False
+        )
+        # known_all alone never confers membership: remove known_in and retry.
+        await store.remove_membership(scope_key, user_key)
+        assert (
+            await workspace.is_member(
+                "42",
+                discord_guild_member=lambda _id: True,
+                project_observed_by_ids=lambda _pid: [545640],
+            )
+            is False
+        )
         assert await workspace.member_event_profile_kwargs() == {
             "member_event_abbrev": "ever",
             "member_event_emoji": "🦆",

@@ -182,16 +182,69 @@ class LayeredContextWorkspace(Workspace):
         layered = self.ensure_layered_workspace()
         return await layered.get_event_projects(scope_key=self.workspace_scope_key)
 
-    async def is_member(self, user: Union[str, int]) -> bool:
-        """Return True for an active membership in ``member_event``."""
+    async def is_member(
+        self,
+        user_ref: Union[str, int],
+        *,
+        scope_key=None,
+        discord_guild_member=None,
+        project_observed_by_ids=None,
+        **kwargs,
+    ) -> bool:
+        """Return True for a fully computed, authority-backed member check.
 
+        Authority chain (core never stores or imports Discord/iNat
+        transport details):
+
+        * Discord supplies whether ``user_ref`` is a guild member.
+        * The workspace scope holds an explicit ``known_in`` membership;
+          ``known_all`` (self-set) never counts.
+        * iNat supplies observed-by user ids for the member-event project
+          (``ever`` / ``member_event``) on the workspace scope.
+
+        All three must hold. Discord's ``guild.get_member`` and iNat's
+        ``observed_by_ids`` are injected by the bot's client/context
+        layer. If callbacks are missing, the check fails closed.
+        """
         layered = self.ensure_layered_workspace()
-        # Core resolves the Discord id via find_users_by_inat_id / profile;
-        # do not raw-cast to ("user", str(id)).
-        return await layered.is_member(
-            user,
-            scope_key=self.workspace_scope_key,
+        workspace_key = (
+            self.workspace_scope_key
+            if getattr(self, "workspace_scope_key", None) is not None
+            else ("workspace", "global")
         )
+        if scope_key is not None:
+            workspace_key = scope_key
+        if discord_guild_member is None:
+            ctx_guild = getattr(self.ctx, "guild", None) if self.ctx else None
+            if ctx_guild is not None:
+
+                def discord_guild_member(discord_id):  # type: ignore[no-redef]
+                    return ctx_guild.get_member(discord_id)
+
+        if project_observed_by_ids is None and getattr(self, "cog", None) is not None:
+            cog_client = getattr(self.cog, "inat_client", None)
+            if cog_client is not None:
+
+                def project_observed_by_ids(project_id):  # type: ignore[no-redef]
+                    cached = getattr(cog_client, "projects_cache", {}) or {}
+                    record = cached.get(project_id) or cached.get(str(project_id))
+                    if not record or not record.get("results"):
+                        return []
+                    from dronefly.core.models.project import UserProject
+
+                    return UserProject.from_json(record["results"][0]).observed_by_ids()
+
+        try:
+            return await layered.is_member(
+                user_ref,
+                scope_key=workspace_key,
+                discord_guild_member=discord_guild_member,
+                project_observed_by_ids=project_observed_by_ids,
+            )
+        except TypeError:
+            # Fallback for core < 0.5.4.dev7 in the current venv; computed
+            # membership requires the new authority callbacks.
+            return False
 
     async def member_event_profile_kwargs(
         self,
