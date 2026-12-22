@@ -10,7 +10,7 @@ from pyinaturalist.models import User as INatUser
 from dronefly.core.formatters.generic import DEFAULT_MASTER_PROJECT_EMOJI
 from dronefly.core.models.stats import ProjectUserStats, StatCount, UserProfile
 
-from inatcog.workspace import ContextWorkspace
+from inatcog.workspace import ContextWorkspace, LayeredContextWorkspace
 
 
 def make_ctx(guild=None):
@@ -52,6 +52,60 @@ def ctx(guild, member):
     context = make_ctx(guild)
     context.bot.get_user.return_value = member
     return context
+
+
+@pytest.fixture
+def layered_store():
+    try:
+        from dronefly.core.models.workspace import LayeredWorkspace
+    except Exception:
+        pytest.skip("dronefly-core LayeredWorkspace is unavailable")
+
+    store = LayeredWorkspace.from_paths(":memory:")
+    return store
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_layered_context_workspace_event_projects_and_member(ctx, layered_store):
+    store = layered_store
+    try:
+        scope_key = ("workspace", str(ctx.guild.id))
+        event_key = ("event", f"{ctx.guild.id}:1")
+        user_key = ("user", "42")
+
+        await store.get_or_create_scope(scope_key)
+        await store.get_or_create_scope(event_key)
+        await store.get_or_create_scope(user_key)
+        await store.link_scopes(scope_key, event_key, relation="owns_event")
+        await store.set_setting(scope_key, "member_event", ["event", event_key[1]])
+        await store.set_setting(event_key, "inat_project_id", 29487)
+        await store.set_setting(event_key, "main", True)
+        await store.set_setting(event_key, "emoji", "🦆")
+        await store.set_alias(event_key, "event", "ever", target_id=29487, metadata={})
+        await store.upsert_membership(event_key, user_key, role="member", active=True)
+
+        workspace = LayeredContextWorkspace(
+            ctx, layered_workspace=store, cog=MagicMock()
+        )
+
+        assert await workspace.get_event_projects() == {
+            "ever": {
+                "project_id": 29487,
+                "main": True,
+                "teams": "",
+                "role": None,
+                "emoji": "🦆",
+                "message": None,
+            }
+        }
+        assert await workspace.is_member("42") is True
+        assert await workspace.is_member("43") is False
+        assert await workspace.member_event_profile_kwargs() == {
+            "member_event_abbrev": "ever",
+            "member_event_emoji": "🦆",
+        }
+    finally:
+        store.close()
 
 
 @pytest.mark.asyncio(loop_scope="session")

@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Optional, Union
 
 from discord import Member, User
@@ -16,8 +17,151 @@ from .utils import (
 )
 
 
+class LayeredContextWorkspace(Workspace):
+    """Schema v5, DB-backed workspace adapter for the bot."""
+
+    def __init__(
+        self,
+        ctx: Context,
+        discord_user: Optional[Union[Member, User]] = None,
+        cog=None,
+        *,
+        layered_workspace=None,
+        instance_name: Optional[str] = None,
+    ):
+        """Initialize with a Red context and optional injected store."""
+
+        super().__init__()
+        self.ctx = ctx
+        self.cog = cog or get_cog(ctx)
+        self.discord_user = discord_user or self.ctx.author
+        self.layered_workspace = layered_workspace
+        self.instance_name = instance_name
+
+    @property
+    def workspace_scope_key(self) -> tuple[str, str]:
+        """Return the guild's schema v5 workspace scope key."""
+
+        guild_id = getattr(self.ctx.guild, "id", None) if self.ctx.guild else None
+        return (
+            ("workspace", str(guild_id))
+            if guild_id is not None
+            else ("workspace", "global")
+        )
+
+    def ensure_layered_workspace(self):
+        """Return the writable workspace, opening the instance DB lazily."""
+
+        if self.layered_workspace is not None:
+            return self.layered_workspace
+
+        from dronefly.core.constants import WORKSPACE_DB_PATH
+        from dronefly.core.models.workspace import LayeredWorkspace
+
+        db_path = Path(WORKSPACE_DB_PATH)
+        if self.instance_name:
+            candidate = db_path.with_name(
+                f"{db_path.stem}-{self.instance_name}{db_path.suffix}"
+            )
+            db_path = candidate if candidate.exists() else db_path
+        self.layered_workspace = LayeredWorkspace.from_paths(
+            db_path,
+            config_path=None,
+        )
+        return self.layered_workspace
+
+    async def get_event_projects(self) -> dict[str, dict]:
+        """Project schema v5 event scopes into the legacy event dict shape."""
+
+        from dronefly.discord.members import event_projects_from_workspace_bundle
+        from dronefly.core.models.workspace import (
+            ScopedAliasRecord,
+            ScopedSettingRecord,
+        )
+        from dronefly.core.workspace.toml_builder import WorkspaceBundle
+
+        layered = self.ensure_layered_workspace()
+        controller = layered.controller
+        workspace_key = self.workspace_scope_key
+
+        links = await controller.list_links(workspace_key)
+        event_keys: list[tuple[str, str]] = []
+        for link in links:
+            if link.relation != "owns_event" or not link.target_scope_key:
+                continue
+            if link.target_scope_key not in event_keys:
+                event_keys.append(link.target_scope_key)
+
+        bundle = WorkspaceBundle(scopes=[], links=links, settings=[], aliases=[])
+        for event_key in event_keys:
+            settings = {
+                record.name: record.value
+                for record in await controller.list_settings(event_key)
+            }
+            for name, value in settings.items():
+                bundle.settings.append(
+                    ScopedSettingRecord(name=name, value=value, scope_key=event_key)
+                )
+            for alias in await controller.list_aliases(event_key, kind="event"):
+                bundle.aliases.append(
+                    ScopedAliasRecord(
+                        kind=alias.kind,
+                        alias=alias.alias,
+                        scope_key=event_key,
+                        target_id=alias.target_id,
+                        target_slug=alias.target_slug,
+                    )
+                )
+
+        return event_projects_from_workspace_bundle(
+            bundle, workspace_scope_key=workspace_key
+        )
+
+    async def is_member(self, user: Union[str, int]) -> bool:
+        """Return True for an active membership in ``member_event``."""
+
+        layered = self.ensure_layered_workspace()
+
+        def resolve_local_user(user_ref):
+            return ("user", str(user_ref).lstrip("#"))
+
+        return await layered.is_member(
+            user,
+            scope_key=self.workspace_scope_key,
+            resolve_local_user=resolve_local_user,
+        )
+
+    async def member_event_profile_kwargs(
+        self,
+    ) -> dict[str, Optional[str]]:
+        """Return the configured member event abbrev/emoji."""
+
+        layered = self.ensure_layered_workspace()
+        scope_key = self.workspace_scope_key
+        abbrev = await layered.member_event_abbrev(scope_key)
+        settings = await layered.member_event_settings(scope_key)
+        emoji = settings.get("emoji")
+        if isinstance(emoji, (list, tuple)):
+            emoji = emoji[0] if emoji else None
+        return {
+            "member_event_abbrev": abbrev,
+            "member_event_emoji": str(emoji) if emoji is not None else None,
+        }
+
+    def close(self) -> None:
+        """Close the writable store if it has been opened."""
+
+        if self.layered_workspace is not None:
+            self.layered_workspace.close()
+            self.layered_workspace = None
+
+
 class ContextWorkspace(Workspace):
-    """Config for the current context."""
+    """Red-Config-backed compatibility shim.
+
+    Kept for schema 4 callers. New schema v5 paths should use
+    :class:`LayeredContextWorkspace`.
+    """
 
     def __init__(
         self,
