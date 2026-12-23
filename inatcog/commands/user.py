@@ -42,6 +42,7 @@ from ..converters.base import (
 )
 from ..embeds.common import apologize
 from ..embeds.inat import INatEmbeds
+from ..intents import intent_notice
 from ..interfaces import MixinMeta
 from ..users import get_inat_user
 from ..utils import cache_busting_id, get_valid_user_config, use_client
@@ -146,6 +147,8 @@ class CommandsUser(INatEmbeds, MixinMeta):
         If the server has defined any event_projects, then observations, species, & leaf taxa stats for each project are shown.
         Leaf taxa are explained here:
         https://www.inaturalist.org/pages/how_inaturalist_counts_taxa
+
+        Membership status shown here needs the *Guild Members* privileged intent.
         """  # noqa: E501
         error_msg = None
         async with ctx.typing():
@@ -704,6 +707,10 @@ class CommandsUser(INatEmbeds, MixinMeta):
         Note: If a user not known in the server holds an event role, or is added to an event project, those discrepancies won't be reported.
 
         See also: `[p]help inat set event`, `[p]help inat set active_role`, and `[p]help inat set inactive_role`.
+
+        Membership cannot be determined without the *Guild Members* privileged
+        intent: the bot only sees members it has cached, so most registered users
+        cannot be matched and will be reported as discrepancies.
         """  # noqa: E501
         if not ctx.guild:
             return
@@ -779,6 +786,11 @@ class CommandsUser(INatEmbeds, MixinMeta):
                 list_name = f"Membership report for event: {abbrev}"
             else:
                 list_name = "Known server members"
+            # Membership status depends on the Guild Members intent; say so
+            # rather than let a bot without it look like the server is empty.
+            notice = intent_notice(self.bot.intents, "members")
+            if notice:
+                await ctx.send(notice)
             embeds = [
                 make_embed(
                     title=f"{list_name} (page {index} of {pages_len})",

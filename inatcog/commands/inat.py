@@ -14,6 +14,7 @@ from dronefly.discord.embeds import make_embed
 from ..constants import HUB_SERVERS
 from ..converters.base import InheritableBoolConverter, ServerScopeConverter
 from ..embeds.inat import INatEmbed, INatEmbeds
+from ..intents import send_with_notice
 from ..interfaces import MixinMeta
 from ..projects import get_event_project_config
 
@@ -138,6 +139,10 @@ class CommandsInat(INatEmbeds, MixinMeta):
         `[p]help inat set autoobs preview` (channel).
 
         In DM with the bot, `autoobs` is always on and cannot be changed.
+
+        **Note:** this feature needs the *Message Content* privileged intent. The
+        setting is saved either way, but no automatic display can be triggered
+        while the intent is off.
         """  # noqa: E501
         await ctx.send_help()
 
@@ -249,6 +254,10 @@ class CommandsInat(INatEmbeds, MixinMeta):
         `[p]help inat set dot_taxon` (channel).
 
         In DM with the bot, `dot_taxon` is always on and cannot be changed.
+
+        **Note:** this feature needs the *Message Content* privileged intent. The
+        setting is saved either way, but no lookup can be triggered while the
+        intent is off.
         """
         await ctx.send_help()
 
@@ -753,6 +762,8 @@ class CommandsInat(INatEmbeds, MixinMeta):
         [p]inat set autoobs inherit
         ```
         When `inherit` is specified, channel mode inherits from the server setting.
+
+        Needs the *Message Content* privileged intent; settings are saved either way.
         """  # noqa: E501
         if ctx.author.bot or ctx.guild is None:
             return
@@ -765,7 +776,9 @@ class CommandsInat(INatEmbeds, MixinMeta):
             value = f"inherited from server ({'on' if server_state else 'off'})"
         else:
             value = "on" if state else "off"
-        await ctx.send(f"Channel observation auto-preview is {value}.")
+        await send_with_notice(
+            ctx, f"Channel observation auto-preview is {value}.", "message_content"
+        )
         return
 
     @set_autoobs.command(name="preview")
@@ -784,6 +797,8 @@ class CommandsInat(INatEmbeds, MixinMeta):
         [p]inat set autoobs preview inherit
         ```
         When `inherit` is specified, channel mode inherits from the server setting.
+
+        Needs the *Message Content* privileged intent; settings are saved either way.
         """  # noqa: E501
         if ctx.author.bot or ctx.guild is None:
             return
@@ -796,8 +811,10 @@ class CommandsInat(INatEmbeds, MixinMeta):
             value = f"inherited from server ({'on' if server_state else 'off'})"
         else:
             value = "on" if state else "off"
-        await ctx.send(
-            f"Channel observation auto-display includes image preview is {value}."
+        await send_with_notice(
+            ctx,
+            f"Channel observation auto-display includes image preview is {value}.",
+            "message_content",
         )
         return
 
@@ -812,14 +829,18 @@ class CommandsInat(INatEmbeds, MixinMeta):
         ```
 
         See `[p]autoobs` for usage of the feature.
+
+        Needs the *Message Content* privileged intent; settings are saved either way.
         """
         if ctx.author.bot or ctx.guild is None:
             return
 
         config = self.config.guild(ctx.guild)
         await config.autoobs.set(state)
-        await ctx.send(
-            f"Server observation auto-display is {'on' if state else 'off'}."
+        await send_with_notice(
+            ctx,
+            f"Server observation auto-display is {'on' if state else 'off'}.",
+            "message_content",
         )
         return
 
@@ -834,14 +855,19 @@ class CommandsInat(INatEmbeds, MixinMeta):
         ```
 
         See `[p]autoobs` for usage of the feature.
+
+        Needs the *Message Content* privileged intent; settings are saved either way.
         """
         if ctx.author.bot or ctx.guild is None:
             return
 
         config = self.config.guild(ctx.guild)
         await config.autoobs_preview.set(state)
-        await ctx.send(
-            f"Server observation auto-display includes image preview is {'on' if state else 'off'}."
+        await send_with_notice(
+            ctx,
+            "Server observation auto-display includes image preview is "
+            f"{'on' if state else 'off'}.",
+            "message_content",
         )
         return
 
@@ -861,6 +887,8 @@ class CommandsInat(INatEmbeds, MixinMeta):
         When `inherit` is specified, channel mode inherits from the server setting.
 
         See `[p]dot_taxon` for usage of the feature.
+
+        Needs the *Message Content* privileged intent; settings are saved either way.
         """  # noqa: E501
         if ctx.author.bot or ctx.guild is None:
             return
@@ -873,7 +901,9 @@ class CommandsInat(INatEmbeds, MixinMeta):
             value = f"inherited from server ({'on' if server_state else 'off'})"
         else:
             value = "on" if state else "off"
-        await ctx.send(f"Channel .taxon. lookup is {value}.")
+        await send_with_notice(
+            ctx, f"Channel .taxon. lookup is {value}.", "message_content"
+        )
         return
 
     @set_dot_taxon.command(name="server")
@@ -887,13 +917,19 @@ class CommandsInat(INatEmbeds, MixinMeta):
         ```
 
         See `[p]dot_taxon` for usage of the feature.
+
+        Needs the *Message Content* privileged intent; settings are saved either way.
         """
         if ctx.author.bot or ctx.guild is None:
             return
 
         config = self.config.guild(ctx.guild)
         await config.dot_taxon.set(state)
-        await ctx.send(f"Server .taxon. lookup is {'on' if state else 'off'}.")
+        await send_with_notice(
+            ctx,
+            f"Server .taxon. lookup is {'on' if state else 'off'}.",
+            "message_content",
+        )
         return
 
     @inat.group(name="show")
@@ -1023,6 +1059,8 @@ class CommandsInat(INatEmbeds, MixinMeta):
     async def show_autoobs(self, ctx):
         """Show channel & server auto-observation modes.
 
+        Needs the *Message Content* privileged intent.
+
         See `[p]autoobs` to learn about the feature."""
         if ctx.author.bot or ctx.guild is None:
             return
@@ -1047,15 +1085,19 @@ class CommandsInat(INatEmbeds, MixinMeta):
             channel_preview_value = f"inherited from server ({server_preview_value})"
         else:
             channel_preview_value = "on" if channel_preview else "off"
-        await ctx.send(
+        await send_with_notice(
+            ctx,
             f"Channel observation auto-display is {channel_value}"
-            f" with image preview {channel_preview_value}."
+            f" with image preview {channel_preview_value}.",
+            "message_content",
         )
         return
 
     @inat_show.command(name="dot_taxon")
     async def show_dot_taxon(self, ctx):
         """Show channel & server .taxon. lookup.
+
+        Needs the *Message Content* privileged intent.
 
         See `[p]dot_taxon` to learn about the feature."""
         if ctx.author.bot or ctx.guild is None:
@@ -1070,7 +1112,9 @@ class CommandsInat(INatEmbeds, MixinMeta):
             value = f"inherited from server ({'on' if server_state else 'off'})"
         else:
             value = "on" if channel_state else "off"
-        await ctx.send(f"Channel .taxon. lookup is {value}.")
+        await send_with_notice(
+            ctx, f"Channel .taxon. lookup is {value}.", "message_content"
+        )
         return
 
     @inat_show.command(name="listen")

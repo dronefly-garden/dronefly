@@ -18,6 +18,7 @@ from dronefly.miner import DB_PATH
 from .api import INatAPI
 from .constants import COG_NAME
 from .client import iNatClient
+from .intents import log_missing_optional_intents
 from .commands.event import CommandsEvent
 from .commands.inat import CommandsInat
 from .commands.last import CommandsLast
@@ -209,6 +210,10 @@ class INatCog(
                     None, self.taxon_autocomplete_manager.warm_up
                 )
             await self.bot.wait_until_ready()
+            # Tell the owner once, after startup, about the optional privileged
+            # intents this bot lacks. The features degrade rather than refuse,
+            # so this is a warning and not a hard failure.
+            log_missing_optional_intents(self.bot.intents)
             await self._migrate_config(
                 await self.red_config.schema_version(), _SCHEMA_VERSION
             )
