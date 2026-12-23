@@ -56,9 +56,6 @@ filterwarnings = [
 package = false
 prerelease = "allow"
 default-groups = "all"
-override-dependencies = [
-    "filelock>=4.3.2,<5",
-]
 constraint-dependencies = [
     "certifi>=2026.10.18",
     "cryptography>=50.0.0",
@@ -74,6 +71,9 @@ dronefly = { workspace = true }
 # reads the pinned versions from the project metadata instead.
 dronefly-discord = { path = "../dronefly-discord", editable = true }
 dronefly-miner = { path = "../dronefly-miner", editable = true }
+# Red itself comes from our fork (upstream 3.5.26 + dependency pins we need; see
+# Red-DiscordBot/DRONEFLY-PATCHES.md), which is why the filelock override is gone.
+Red-DiscordBot = { path = "../Red-DiscordBot", editable = true }
 
 [build-system]
 requires = ["uv_build>=0.11.21,<0.12.0"]
