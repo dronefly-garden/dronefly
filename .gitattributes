@@ -12,4 +12,3 @@
 *.zip  binary
 *.woff binary
 *.woff2 binary
-poetry.lock merge=ours
