@@ -12,7 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.11"]
+        # 3.11 is the deployed interpreter; 3.12/3.13 pass Red's own suite in our
+        # fork. 3.14 is blocked by Red's orjson pin (pyo3 has no 3.14 support yet).
+        python-version: ["3.11", "3.12", "3.13"]
       fail-fast: false
 
     steps:
