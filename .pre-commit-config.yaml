@@ -6,6 +6,9 @@ repos:
   hooks:
   - id: check-merge-conflict
   - id: debug-statements
+  - id: mixed-line-ending
+    args: [--fix=lf]
+    types: [text]
 - repo: https://github.com/PyCQA/flake8
   rev: 7.3.0
   hooks:

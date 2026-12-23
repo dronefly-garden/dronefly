@@ -39,8 +39,9 @@ When a change spans multiple repositories:
 - **Testing:** Pure pytest (`def test_*` functions and fixtures, bare `assert`); `unittest.mock` is fine,
   `unittest.TestCase` is not. Run the suite of the repo you changed (`uv run pytest` from that repo).
 - **Documentation:** Sphinx / Read the Docs (`dronefly-doc`).
-- **Line endings:** some files are committed with CRLF; preserve existing endings (do not normalise
-  whole files).
+- **Line endings:** everything is **LF** — in the blob, the index, and the worktree, on every OS.
+  `.gitattributes` (`* text=auto eol=lf`), `.editorconfig`, and the `mixed-line-ending --fix=lf`
+  pre-commit hook enforce it; do not commit CRLF.
 - **Commits:** Prefer small, tightly scoped pull requests with clear commit messages (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).
 
 ## Repository notes
@@ -55,8 +56,7 @@ When a change spans multiple repositories:
 - The iNat project record is fetched on demand through `INatAPI` (`cog.api.get_projects`); the
   pyinaturalist clients (`cog.inat_client`, `ctx.inat_client`) hold no project cache.
 - Cog tests live in `inatcog/tests`; run `uv run pytest` from this repository.
-- Many files here are committed with CRLF; preserve existing line endings (check
-  `git ls-files --eol <path>`).
+- All text files are LF (see *Line endings* above); check with `git ls-files --eol <path>`.
 - Internal planning notes (`core-writable-workspace.md`, `workspace-toml-schema.md`) live in the
   `dronefly-monorepo` checkout used for development.
 

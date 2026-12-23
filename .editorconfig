@@ -1,0 +1,14 @@
+# EditorConfig: https://editorconfig.org
+# Line endings are owned by git (.gitattributes `* text=auto eol=lf`);
+# this file tells editors/IDEs with EditorConfig support the same thing.
+# Deliberately does NOT set trim_trailing_whitespace: tracked files carry
+# trailing whitespace and Markdown uses two-space hard line breaks, so trimming
+# would create exactly the unrelated whole-file churn this change removes.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 4
+max_line_length = 100

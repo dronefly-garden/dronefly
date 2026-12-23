@@ -1,1 +1,15 @@
+# Line endings: LF everywhere, regardless of core.autocrlf (Git for Windows
+# defaults to true). `* text=auto eol=lf` normalizes text to LF in the
+# index and checks out LF on every OS; binaries stay untouched via the
+# explicit `binary` rules below.
+* text=auto eol=lf
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.zip  binary
+*.woff binary
+*.woff2 binary
 poetry.lock merge=ours
