@@ -14,6 +14,21 @@ from .utils import get_cog
 logger = logging.getLogger("red.dronefly." + __name__)
 
 
+def cog_workspace_db_path(cog) -> Path:
+    """Return this cog instance's workspace DB path.
+
+    The DB lives in the cog's Red data dir (``data/<instance>/cogs/INatCog/``),
+    which keeps it inside Red's instance backup (``redbot-setup backup``) and
+    gives every bot instance its own database - and therefore its own
+    ``red_import_done`` cookie and its own import of ``settings.json``.
+    """
+    from redbot.core import data_manager
+
+    from dronefly.core.workspace.db import workspace_db_path
+
+    return workspace_db_path(data_manager.cog_data_path(cog))
+
+
 class LayeredContextWorkspace(Workspace):
     """Schema v5, DB-backed workspace adapter for the bot.
 
@@ -79,7 +94,7 @@ class LayeredContextWorkspace(Workspace):
 
         In production the cog owns the single shared store and injects it;
         this fallback exists only for tests that construct a context
-        workspace directly.
+        workspace directly, and uses the standalone default DB path.
         """
         if self.layered_workspace is not None:
             return self.layered_workspace
@@ -87,14 +102,8 @@ class LayeredContextWorkspace(Workspace):
         from dronefly.core.constants import WORKSPACE_DB_PATH
         from dronefly.core.models.workspace import LayeredWorkspace
 
-        db_path = Path(WORKSPACE_DB_PATH)
-        if self.instance_name:
-            candidate = db_path.with_name(
-                f"{db_path.stem}-{self.instance_name}{db_path.suffix}"
-            )
-            db_path = candidate if candidate.exists() else db_path
         self.layered_workspace = LayeredWorkspace.from_paths(
-            db_path,
+            WORKSPACE_DB_PATH,
             config_path=None,
         )
         self._owned_store = True

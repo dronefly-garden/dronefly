@@ -37,7 +37,7 @@ from .search import INatSiteSearch
 from .taxa import TaxonAutocompleteManager
 from .taxon_query import INatTaxonQuery
 from .users import INatUserTable
-from .workspace import LayeredContextWorkspace
+from .workspace import LayeredContextWorkspace, cog_workspace_db_path
 from .store import WorkspaceConfig
 from .workspace_migrate import migrate_red_json_to_store
 
@@ -88,17 +88,18 @@ class INatCog(
         super().__init__()
         self.bot = bot
         self.red_config = Config.get_conf(self, identifier=1607)
-        # Single shared LayeredWorkspace owned by the cog. Instance DB path
-        # mirrors the miner DB naming: workspace-<instance>.db when it exists.
-        from dronefly.core.constants import WORKSPACE_DB_PATH
+        # Single shared LayeredWorkspace owned by the cog, opened once at load
+        # and closed in `cog_unload`.
         from dronefly.core.models.workspace import LayeredWorkspace
 
         instance_name = data_manager.instance_name()
-        base_ws_db = Path(WORKSPACE_DB_PATH)
-        instance_ws_db = base_ws_db.with_name(
-            f"{base_ws_db.stem}-{instance_name}{base_ws_db.suffix}"
-        )
-        ws_db_path = instance_ws_db if instance_ws_db.exists() else base_ws_db
+        # Keep the workspace DB inside this cog's Red data dir
+        # (`data/<instance>/cogs/INatCog/workspace.db`). That puts it inside
+        # Red's own instance backup and gives every instance its own database
+        # (and therefore its own `red_import_done` cookie, so each bot imports
+        # its own settings.json). Standalone tools keep using WORKSPACE_DB_PATH.
+        ws_db_path = cog_workspace_db_path(self)
+        logger.info("Workspace DB: %s", ws_db_path)
         self._layered_workspace = LayeredWorkspace.from_paths(ws_db_path)
         self.config = WorkspaceConfig(
             self._layered_workspace, legacy_config=self.red_config
@@ -186,6 +187,7 @@ class INatCog(
             lang=None,
         )
         self._cleaned_up = False
+        self._workspace_init_error: Exception | None = None
         self._init_task: asyncio.Task = self.bot.loop.create_task(self.initialize())
         self._log_ignored_reactions = False
         self._ready_event: asyncio.Event = asyncio.Event()
@@ -193,32 +195,42 @@ class INatCog(
     async def cog_before_invoke(self, ctx: commands.Context):
         """Initialization before cog is invoked."""
         await self._ready_event.wait()
+        if self._workspace_init_error is not None:
+            raise commands.CheckFailure(
+                "Dronefly's workspace database failed to initialize, so commands "
+                "are unavailable. See the bot log for details."
+            )
 
     async def initialize(self) -> None:
         """Initialization after bot is ready."""
-        if self.taxon_autocomplete_manager is not None:
-            await self.bot.loop.run_in_executor(
-                None, self.taxon_autocomplete_manager.warm_up
-            )
-        await self.bot.wait_until_ready()
-        await self._migrate_config(
-            await self.red_config.schema_version(), _SCHEMA_VERSION
-        )
-        # One-time Red JSON -> DB import (cookie-gated, safe to re-run). The
-        # store is the only source of truth after this; a failure here leaves
-        # the cog running against the (possibly empty) DB, so log and let the
-        # command surface the missing data instead of aborting startup.
         try:
+            if self.taxon_autocomplete_manager is not None:
+                await self.bot.loop.run_in_executor(
+                    None, self.taxon_autocomplete_manager.warm_up
+                )
+            await self.bot.wait_until_ready()
+            await self._migrate_config(
+                await self.red_config.schema_version(), _SCHEMA_VERSION
+            )
+            # One-time Red JSON -> DB import (cookie-gated, safe to re-run). The
+            # store is the only source of truth after this. A failure must not be
+            # silent - it would leave the cog serving an empty workspace - so it
+            # is recorded and `cog_before_invoke` then refuses commands loudly.
             migrated = await migrate_red_json_to_store(
                 self._layered_workspace,
                 instance_name=data_manager.instance_name(),
             )
             if migrated:
                 logger.info("Red Config migrated to workspace DB")
-        except Exception:  # pragma: no cover
-            logger.exception("Red -> workspace DB migration failed")
-        await self._load_interactions()
-        self._ready_event.set()
+        except Exception as exc:  # noqa: BLE001 - surfaced via cog_before_invoke
+            self._workspace_init_error = exc
+            logger.critical(
+                "Workspace initialization failed; inatcog commands are disabled",
+                exc_info=True,
+            )
+        finally:
+            await self._load_interactions()
+            self._ready_event.set()
 
     async def _load_interactions(self) -> None:
         return

@@ -38,7 +38,13 @@ async def migrate_red_json_to_store(store, *, instance_name: str) -> bool:
         logger.warning("Red settings.json not found for migration: %s", exc)
         return False
 
-    bundle = await asyncio.to_thread(build_from_red_settings_json, settings_path)
+    try:
+        bundle = await asyncio.to_thread(build_from_red_settings_json, settings_path)
+    except FileNotFoundError as exc:
+        # Nothing to import: a fresh install, or the cog was never configured.
+        # Anything else (e.g. malformed JSON) is a real error and must surface.
+        logger.warning("Nothing to import for %s: %s", instance_name, exc)
+        return False
     if not bundle.scopes:
         return False
 

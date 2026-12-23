@@ -50,9 +50,12 @@ When a change spans multiple repositories:
 
 ## Repository notes
 
-- State lives in `dronefly-core`'s SQLite workspace DB (`~/.local/share/dronefly-core/workspace.db`,
-  or `workspace-<instance>.db`). The Red `Config` import runs once, gated by the
-  `red_import_done` setting; do not delete the DB to re-run it.
+- State lives in `dronefly-core`'s SQLite workspace DB, which for the bot sits in its Red data dir:
+  `data/<instance>/cogs/INatCog/workspace.db` (`data_manager.cog_data_path(cog)`). That keeps it
+  inside Red's instance backup and gives each bot instance its own DB and its own import. The
+  standalone `~/.local/share/dronefly-core/workspace.db` belongs to `dronefly-cli` / dev runs. The
+  Red `Config` import runs once per DB, gated by the `red_import_done` setting; do not delete the DB
+  to re-run it.
 - Member badges and full-member write permissions are computed, never stored: live Discord guild
   member + active `known_in` workspace membership + iNat observed-by for the workspace's
   `member_event` project. `known_all` never confers them, and a workspace without `member_event`
