@@ -1,4 +1,5 @@
 """Module to query iNat."""
+
 from dronefly.core.query.query import (
     get_base_query_args,
     has_value,

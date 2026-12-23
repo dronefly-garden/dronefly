@@ -1,4 +1,5 @@
 """Custom iNat help module."""
+
 import dataclasses
 import re
 

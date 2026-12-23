@@ -1,4 +1,5 @@
 """Module to access eBird API."""
+
 from datetime import datetime
 import logging
 from urllib.error import URLError

@@ -1,4 +1,5 @@
 """Module to access eBird API."""
+
 from ebird.api import get_region
 
 

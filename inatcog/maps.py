@@ -1,4 +1,5 @@
 """Module to make maps for iNat."""
+
 from collections import namedtuple
 import math
 

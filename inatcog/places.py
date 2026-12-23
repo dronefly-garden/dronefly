@@ -1,4 +1,5 @@
 """Module to handle users."""
+
 from typing import Union
 
 from pyinaturalist.models import Place

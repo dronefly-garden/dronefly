@@ -1,4 +1,5 @@
 """Module for handling recent history."""
+
 from datetime import datetime, timezone
 import re
 from typing import NamedTuple

@@ -1,4 +1,5 @@
 """Module to access iNaturalist API."""
+
 from json import JSONDecodeError
 import logging
 from time import time

@@ -1,4 +1,5 @@
 """Module to handle users."""
+
 import re
 from typing import AsyncIterator, Tuple, Union
 
@@ -85,7 +86,7 @@ class INatUserTable:
             except LookupError:
                 pass
 
-        for (discord_member, inat_user_id) in known_users:
+        for discord_member, inat_user_id in known_users:
             if (
                 inat_user_id not in self.cog.api.users_cache
                 and mock_users_without_observations

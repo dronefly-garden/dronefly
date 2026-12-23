@@ -1,4 +1,5 @@
 """Module for event command group."""
+
 import json
 import logging
 from typing import Union
@@ -92,7 +93,7 @@ class CommandsEvent(INatEmbeds, MixinMeta):
             inat_user: User, project: Project, update_response: dict
         ):
             valid_response = False
-            (verb, prep) = (_ACTION[action]["verb"], _ACTION[action]["prep"])
+            verb, prep = (_ACTION[action]["verb"], _ACTION[action]["prep"])
 
             command_response = f"Something went wrong! User not {verb}."
             try:

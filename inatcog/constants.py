@@ -1,4 +1,5 @@
 """Module for constants."""
+
 COG_NAME = "iNat"
 # ToDo: make this configurable:
 # - currently only contains iNaturalist and Dronefly server ids

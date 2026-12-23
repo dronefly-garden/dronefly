@@ -1,4 +1,5 @@
 """Module to query iNat observations."""
+
 from dronefly.core.query.query import (
     Query,
     prepare_query_for_single_obs,
