@@ -1,6 +1,6 @@
 [project]
 name = "dronefly"
-version = "0.6.dev4"
+version = "0.7.0.dev1"
 description = "Chat platform software for naturalist-related sites"
 authors = [{ name = "Ben Armstrong", email = "synrg@debian.org" }]
 requires-python = ">=3.11.5,<3.12"
@@ -12,8 +12,8 @@ classifiers = [
 ]
 dependencies = [
     "Red-DiscordBot>=3.5.26,<4",
-    "dronefly-discord==0.2.4.dev8",
-    "dronefly-miner>=0.2.1.dev1",
+    "dronefly-discord==0.7.0.dev1",
+    "dronefly-miner>=0.7.0.dev1",
     "ebird-api>=3.0.6,<4",
     "filelock>=4.3.2,<5",
     "timeago>=1.0.15,<2",
@@ -60,6 +60,13 @@ override-dependencies = [
 
 [tool.uv.sources]
 dronefly = { workspace = true }
+# The suite is released as one matched set, so the bot pins dronefly-discord and
+# dronefly-miner at the exact dev version of that set. Those versions are resolved
+# from the sibling checkouts while the set is unreleased; end users are unaffected
+# because pip (and therefore Red's cog installer) ignores [tool.uv.sources] and
+# reads the pinned versions from the project metadata instead.
+dronefly-discord = { path = "../dronefly-discord", editable = true }
+dronefly-miner = { path = "../dronefly-miner", editable = true }
 
 [build-system]
 requires = ["uv_build>=0.11.21,<0.12.0"]

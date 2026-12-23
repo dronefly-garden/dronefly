@@ -464,7 +464,7 @@ wheels = [
 
 [[package]]
 name = "dronefly"
-version = "0.6.dev4"
+version = "0.7.0.dev1"
 source = { virtual = "." }
 dependencies = [
     { name = "aiohttp-retry" },
@@ -492,8 +492,8 @@ dev = [
 requires-dist = [
     { name = "aiohttp-retry", specifier = ">=2.4.5,<3" },
     { name = "aiolimiter", specifier = ">=1.0.0,<2" },
-    { name = "dronefly-discord", specifier = "==0.2.4.dev8" },
-    { name = "dronefly-miner", specifier = ">=0.2.1.dev1" },
+    { name = "dronefly-discord", editable = "../dronefly-discord" },
+    { name = "dronefly-miner", editable = "../dronefly-miner" },
     { name = "ebird-api", specifier = ">=3.0.6,<4" },
     { name = "filelock", specifier = ">=4.3.2,<5" },
     { name = "red-discordbot", specifier = ">=3.5.26,<4" },
@@ -513,8 +513,8 @@ dev = [
 
 [[package]]
 name = "dronefly-core"
-version = "0.5.4.dev8"
-source = { registry = "https://pypi.org/simple" }
+version = "0.7.0.dev1"
+source = { editable = "../dronefly-core" }
 dependencies = [
     { name = "dateparser" },
     { name = "filelock" },
@@ -526,30 +526,63 @@ dependencies = [
     { name = "soupsieve" },
     { name = "tomlkit" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/9c/6e/7139e402337e9dad8c1d64b3d519c7221c43cdb3df5a1cec10c95c8638b3/dronefly_core-0.5.4.dev8.tar.gz", hash = "sha256:1f3dde304199eda63e0b29bb79b9dfdbb4402c6ec5f732fc62f6aff208371265", size = 96934, upload-time = "2026-12-22T18:00:17.578Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/21/38/9a7955d3989f997244f7ffe1c33e29bf8af81e9f87c061e5731b6094d5c2/dronefly_core-0.5.4.dev8-py3-none-any.whl", hash = "sha256:79097ee7be8fccb6292ef21405ace9daf31edcc5e1719361e54e7bb5d5953f92", size = 116585, upload-time = "2026-12-22T18:00:16.504Z" },
+
+[package.metadata]
+requires-dist = [
+    { name = "dateparser", specifier = ">=1.1.1,<2" },
+    { name = "filelock", specifier = ">=4.3.2,<5" },
+    { name = "html2markdown", specifier = ">=0.1.7,<0.2" },
+    { name = "inflect", specifier = ">=5.3.0,<6" },
+    { name = "pyinaturalist", specifier = ">=1.0.0.dev3" },
+    { name = "requests", specifier = ">=2.34.2" },
+    { name = "rich", specifier = ">=13.4" },
+    { name = "soupsieve", specifier = ">=4.1.3" },
+    { name = "tomlkit", specifier = ">=0.15.3" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "black", specifier = ">=26.1.0,<27" },
+    { name = "flake8-pyproject", specifier = ">=1.2.4,<2" },
+    { name = "pre-commit", specifier = ">=4.6.0" },
+    { name = "pylint", specifier = ">=4.1.3,<5" },
+    { name = "pytest", specifier = ">=9.0,<10.dev0" },
+    { name = "pytest-asyncio", specifier = ">=1.4.0,<1.5" },
 ]
 
 [[package]]
 name = "dronefly-discord"
-version = "0.2.4.dev8"
-source = { registry = "https://pypi.org/simple" }
+version = "0.7.0.dev1"
+source = { editable = "../dronefly-discord" }
 dependencies = [
     { name = "discord-py" },
     { name = "dronefly-core" },
     { name = "inflect" },
     { name = "pyinaturalist" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/7c/7f/9ae30f6164e291d231fb6bb98fa4410950c9146dfcd19b1c5ae696fb0ac7/dronefly_discord-0.2.4.dev8.tar.gz", hash = "sha256:63f9dd6bb4fdd956cfc31c99ebc5391a92d00572cdea900a1d78f226fc745d63", size = 20723, upload-time = "2026-12-22T18:00:37.221Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/59/11/696b9db55da126a1abb962e23480a65901e53993f60b046ab7364aaf2b68/dronefly_discord-0.2.4.dev8-py3-none-any.whl", hash = "sha256:3e50e0ffaa6706499c3b8ed7c1587e7baa2e7effaccf68d1f7c8e2fead6973d5", size = 23177, upload-time = "2026-12-22T18:00:36.288Z" },
+
+[package.metadata]
+requires-dist = [
+    { name = "discord-py", specifier = ">=2.3.1" },
+    { name = "dronefly-core", editable = "../dronefly-core" },
+    { name = "inflect", specifier = ">=5.3.0,<6" },
+    { name = "pyinaturalist", specifier = ">=1.0.0.dev3" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "black", specifier = ">=26.1.0,<27" },
+    { name = "flake8-pyproject", specifier = ">=1.2.4,<2" },
+    { name = "pre-commit", specifier = ">=4.6.0" },
+    { name = "pylint", specifier = ">=4.1.3,<5" },
+    { name = "pytest", specifier = ">=9.0,<10.dev0" },
+    { name = "pytest-asyncio", specifier = ">=1.4.0,<1.5" },
 ]
 
 [[package]]
 name = "dronefly-miner"
-version = "0.2.1.dev1"
-source = { registry = "https://pypi.org/simple" }
+version = "0.7.0.dev1"
+source = { editable = "../dronefly-miner" }
 dependencies = [
     { name = "alembic" },
     { name = "fastparquet" },
@@ -563,9 +596,29 @@ dependencies = [
     { name = "sqlalchemy" },
     { name = "xmltodict" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/18/63/590a6e9cb0d09f05df61a7e3b9482d9eb24e1a8953239d7204e35607bffd/dronefly_miner-0.2.1.dev1.tar.gz", hash = "sha256:708ea333781e3d8b78d090d5c19574f5948d9ea7c1e7abc1432dee8f559438e6", size = 5825, upload-time = "2026-11-29T08:01:04.315Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/85/b0/67e7e1926251d4fa196d84d22e782bb1ac081f080e33bb382d97c4a9a6d4/dronefly_miner-0.2.1.dev1-py3-none-any.whl", hash = "sha256:4f6a73671858e49f2883a53fecd049bec03d7a880dbefcfa8aa27aa883461d69", size = 6982, upload-time = "2026-11-29T08:01:03.429Z" },
+
+[package.metadata]
+requires-dist = [
+    { name = "alembic", specifier = ">=1.13" },
+    { name = "fastparquet", specifier = ">=2026.5.0" },
+    { name = "numpy", specifier = ">=2.4.6" },
+    { name = "pandas", specifier = ">=3.0.5" },
+    { name = "parquet", specifier = ">=1.3.1" },
+    { name = "polars", specifier = ">=1.44.2" },
+    { name = "pyarrow", specifier = ">=25.0.1" },
+    { name = "pyinaturalist", specifier = ">=1.0.0.dev3" },
+    { name = "pyinaturalist-convert", specifier = ">=0.10.0.dev0" },
+    { name = "sqlalchemy", specifier = ">=2.0.52" },
+    { name = "xmltodict", specifier = ">=1.0.4" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "black", specifier = ">=26.1.0,<27" },
+    { name = "flake8-pyproject", specifier = ">=1.2.4,<2" },
+    { name = "pre-commit", specifier = ">=4.6.0" },
+    { name = "pylint", specifier = ">=4.1.3,<5" },
+    { name = "pytest", specifier = ">=9.0,<10.dev0" },
 ]
 
 [[package]]

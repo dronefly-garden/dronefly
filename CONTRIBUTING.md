@@ -42,6 +42,10 @@ When a change spans multiple repositories:
 - **Line endings:** everything is **LF** — in the blob, the index, and the worktree, on every OS.
   `.gitattributes` (`* text=auto eol=lf`), `.editorconfig`, and the `mixed-line-ending --fix=lf`
   pre-commit hook enforce it; do not commit CRLF.
+- **Versioning:** the whole suite (`dronefly`, `dronefly-core`, `dronefly-discord`, `dronefly-cli`,
+  `dronefly-miner`, `dronefly-doc`) shares one base version and ships as a matched set, developed on
+  a `X.Y.Z.devN` series starting at `.dev1`. Bump every component, every pin, and
+  `inatcog/info.json` `requirements` together, then relock each repo and the monorepo root.
 - **Commits:** Prefer small, tightly scoped pull requests with clear commit messages (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).
 
 ## Repository notes

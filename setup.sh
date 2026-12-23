@@ -78,8 +78,8 @@ echo "Generating root pyproject.toml..."
 cat << 'EOF' > pyproject.toml
 [project]
 name = "dronefly-monorepo"
-version = "0.1.0"
-requires-python = ">=3.11,<3.12"
+version = "0.7.0.dev1"
+requires-python = ">=3.11.5,<3.12"
 dependencies = []
 
 [tool.uv.workspace]

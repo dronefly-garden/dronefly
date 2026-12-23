@@ -35,11 +35,11 @@ PACKAGE_FILES: dict[str, Path] = {
 
 BASE_DEPS: dict[str, list[str]] = {
     "dronefly": [
-        "Red-DiscordBot>=3.5.24,<4",
-        "dronefly-discord>=0.2.3,<0.3",
-        "dronefly-miner>=0.2.0",
+        "Red-DiscordBot>=3.5.26,<4",
+        "dronefly-discord==0.7.0.dev1",
+        "dronefly-miner>=0.7.0.dev1",
         "ebird-api>=3.0.6,<4",
-        "filelock>=3.13.3,<4",
+        "filelock>=4.3.2,<5",
         "timeago>=1.0.15,<2",
         "aiolimiter>=1.0.0,<2",
         "aiohttp-retry>=2.4.5,<3",
@@ -47,15 +47,19 @@ BASE_DEPS: dict[str, list[str]] = {
     "dronefly-discord": [
         "inflect>=5.3.0,<6",
         "discord-py>=2.3.1",
-        "dronefly-core==0.5.3",
+        "pyinaturalist>=1.0.0.dev3",
+        "dronefly-core==0.7.0.dev1",
     ],
     "dronefly-core": [
         "pyinaturalist",
+        "requests>=2.34.2",
         "dateparser>=1.1.1,<2",
-        "filelock>=3.13.3,<4",
+        "filelock>=4.3.2,<5",
         "inflect>=5.3.0,<6",
         "html2markdown>=0.1.7,<0.2",
         "rich>=13.4",
+        "soupsieve>=4.1.3",
+        "tomlkit>=0.15.3",
     ],
     "dronefly-miner": [
         "alembic>=1.13",
@@ -65,6 +69,7 @@ BASE_DEPS: dict[str, list[str]] = {
         "parquet>=1.3.1",
         "polars>=1.44.2",
         "pyarrow>=25.0.1",
+        "pyinaturalist>=1.0.0.dev3",
         "pyinaturalist-convert",
         "sqlalchemy>=2.0.52",
         "xmltodict>=1.0.4",
