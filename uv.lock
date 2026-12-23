@@ -11,6 +11,11 @@ resolution-markers = [
 prerelease-mode = "allow"
 
 [manifest]
+constraints = [
+    { name = "certifi", specifier = ">=2026.10.18" },
+    { name = "cryptography", specifier = ">=50.0.0" },
+    { name = "urllib3", specifier = ">=2.8.0" },
+]
 overrides = [{ name = "filelock", specifier = ">=4.3.2,<5" }]
 
 [[package]]

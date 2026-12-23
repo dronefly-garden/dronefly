@@ -15,6 +15,8 @@ dependencies = [
     "dronefly-discord==0.7.0.dev1",
     "dronefly-miner>=0.7.0.dev1",
     "ebird-api>=3.0.6,<4",
+    # Above Red's pin (==3.16.1) deliberately: 3.16.1 carries CVEs fixed in 4.3.0.
+    # Recorded as a divergence in dronefly-monorepo/deps-allowlist.toml.
     "filelock>=4.3.2,<5",
     "timeago>=1.0.15,<2",
     "aiolimiter>=1.0.0,<2",
@@ -56,6 +58,11 @@ prerelease = "allow"
 default-groups = "all"
 override-dependencies = [
     "filelock>=4.3.2,<5",
+]
+constraint-dependencies = [
+    "certifi>=2026.10.18",
+    "cryptography>=50.0.0",
+    "urllib3>=2.8.0",
 ]
 
 [tool.uv.sources]
