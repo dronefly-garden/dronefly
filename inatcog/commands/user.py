@@ -758,6 +758,7 @@ class CommandsUser(INatEmbeds, MixinMeta):
                     get_discord_user=self.bot.get_user,
                     fetch_inat_user=self._fetch_inat_user,
                     cached_inat_user_ids=set(self.api.users_cache),
+                    members_intent=self.bot.intents.members,
                 )
                 member_pairs = self.user_table.get_member_pairs(
                     ctx.guild, all_users, anywhere
