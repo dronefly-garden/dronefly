@@ -23,7 +23,7 @@ _ACTION = {
 }
 _DRONEFLY_INAT_ID = 3969847
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("red.dronefly." + __name__)
 
 
 class CommandsEvent(INatEmbeds, MixinMeta):
