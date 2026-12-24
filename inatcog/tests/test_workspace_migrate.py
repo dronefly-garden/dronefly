@@ -96,6 +96,45 @@ async def test_missing_settings_json_skips_without_cookie(
 
 
 @pytest.mark.asyncio(loop_scope="session")
+@pytest.mark.parametrize("content", [{}, {"1607": {}}])
+async def test_empty_settings_json_skips_without_cookie(
+    tmp_path, settings_by_instance, store_factory, content
+):
+    """Regression: Red writes `{}` on a bot's first start.
+
+    That used to raise "Could not locate GUILD/USER section" and disable every
+    command. It is a fresh install: skip quietly, set no cookie, and still
+    import if the file is configured on a later start.
+    """
+    path = tmp_path / "a.json"
+    path.write_text(json.dumps(content), encoding="utf-8")
+    settings_by_instance["A"] = path
+    store = store_factory("A")
+
+    assert await migrate_red_json_to_store(store, instance_name="A") is False
+    assert await _imported(store) is False
+
+    settings_by_instance["A"] = _write_settings(tmp_path, "later.json", 97394)
+    assert await migrate_red_json_to_store(store, instance_name="A") is True
+    assert await _setting(store, "home") == 97394
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_unrecognized_settings_json_still_surfaces(
+    tmp_path, settings_by_instance, store_factory
+):
+    """A non-empty file we can't read is a real error, not "nothing to import"."""
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps({"foo": 1}), encoding="utf-8")
+    settings_by_instance["A"] = path
+    store = store_factory("A")
+
+    with pytest.raises(ValueError):
+        await migrate_red_json_to_store(store, instance_name="A")
+    assert await _imported(store) is False
+
+
+@pytest.mark.asyncio(loop_scope="session")
 async def test_instances_import_independently(
     tmp_path, settings_by_instance, store_factory
 ):

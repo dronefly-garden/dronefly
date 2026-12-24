@@ -46,6 +46,13 @@ async def migrate_red_json_to_store(store, *, instance_name: str) -> bool:
         logger.warning("Nothing to import for %s: %s", instance_name, exc)
         return False
     if not bundle.scopes:
+        # Red writes `{}` for a cog that has never stored anything. No cookie is
+        # set, so anything configured in Red later is still imported once.
+        logger.info(
+            "Nothing to import for %s: %s has no configuration",
+            instance_name,
+            settings_path,
+        )
         return False
 
     await store.apply_bundle(bundle)
