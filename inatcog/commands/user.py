@@ -125,15 +125,14 @@ class CommandsUser(INatEmbeds, MixinMeta):
         Matches a server member (by mention, Discord ID, username, or nickname)
         or an iNaturalist user (by numeric user ID or login name).
 
-        First characters of the nickname or username are matched provided that user is cached by the server (e.g. if they were recently active).
-        Otherwise, the nickname or username must be exact.
+        First characters of the nickname or username match only if that user is cached by the server (e.g. recently active); otherwise the name must be exact.
 
         Examples:
 
         `[p]me`
           Matches yourself.
 
-        Assuming a user is on the server with nickname `benarmstrong` and username `syntheticbee`:
+        For a member with nickname `benarmstrong` and username `syntheticbee`:
 
         `[p]user syntheticbee`
           Exactly matches the username `syntheticbee` even if not recently active.
@@ -145,8 +144,7 @@ class CommandsUser(INatEmbeds, MixinMeta):
           Matches the iNaturalist user `benarmstrong` directly.
 
         If the server has defined any event_projects, then observations, species, & leaf taxa stats for each project are shown.
-        Leaf taxa are explained here:
-        https://www.inaturalist.org/pages/how_inaturalist_counts_taxa
+        Leaf taxa: https://www.inaturalist.org/pages/how_inaturalist_counts_taxa
 
         Membership status shown here needs the *Guild Members* privileged intent.
         """  # noqa: E501

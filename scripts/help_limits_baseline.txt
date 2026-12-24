@@ -1,0 +1,15 @@
+# Commands whose help Red already truncates (see check_help_limits.py).
+# Fix one, then delete its line: a line that no longer applies fails the check.
+inatcog/commands/inat.py::describe_dates::field
+inatcog/commands/inat.py::set_autoobs_preview::list
+inatcog/commands/inat.py::set_autoobs_server_preview::list
+inatcog/commands/inat.py::set_event::field
+inatcog/commands/inat.py::topic_advanced::list
+inatcog/commands/inat.py::topic_cheatsheet::list
+inatcog/commands/inat.py::topic_dot_taxon::list
+inatcog/commands/inat.py::topic_glossary::list
+inatcog/commands/inat.py::topic_taxon_query::list
+inatcog/commands/obs.py::life::field
+inatcog/commands/taxon.py::taxon_means::list
+inatcog/commands/user.py::user_add_id::list
+inatcog/commands/user.py::user_set_known::list

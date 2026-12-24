@@ -19,6 +19,14 @@ repos:
   rev: 26.5.1
   hooks:
   - id: black
+- repo: local
+  hooks:
+  - id: red-help-limits
+    name: Red help text fits its embed limits
+    description: Red silently truncates command help; see scripts/check_help_limits.py
+    entry: python scripts/check_help_limits.py
+    language: python
+    files: ^inatcog/commands/.*\.py$
 - repo: https://github.com/PyCQA/bandit
   rev: 1.9.4
   hooks:
