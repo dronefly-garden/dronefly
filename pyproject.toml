@@ -3,7 +3,7 @@ name = "dronefly"
 version = "0.7.0.dev1"
 description = "Chat platform software for naturalist-related sites"
 authors = [{ name = "Ben Armstrong", email = "synrg@debian.org" }]
-requires-python = ">=3.11.5,<3.14"
+requires-python = ">=3.11.5,<3.15"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
 classifiers = [
@@ -11,6 +11,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
     "Red-DiscordBot>=3.5.26,<4",
@@ -63,6 +64,7 @@ constraint-dependencies = [
     "certifi>=2026.10.18",
     "cryptography>=50.0.0",
     "urllib3>=2.8.0",
+    "virtualenv>=21.14.9",
 ]
 
 [tool.uv.sources]
