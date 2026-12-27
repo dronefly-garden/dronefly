@@ -315,6 +315,32 @@ class LayeredContextWorkspace(Workspace):
             scope_key=self.workspace_scope_key,
         )
 
+    async def inat_place_id(
+        self,
+        abbrev: Union[str, int],
+        user: Optional[Union[str, int]] = None,
+    ) -> Optional[int]:
+        """Return the iNat place id from the DB, for the guild's workspace.
+
+        Core's query layer (`match_place` in `dronefly.core.query.query`)
+        calls this, not `place_id()`. The inherited `Workspace` version reads
+        the read-only TOML dicts, which are always empty here, so an alias
+        would silently fall through to iNat autocomplete and fail (2026-12-27:
+        `,tab birds from cantest` said "Place not found.").
+        """
+        layered = self.ensure_layered_workspace()
+        return await layered.inat_place_id(
+            abbrev, user, scope_key=self.workspace_scope_key
+        )
+
+    async def inat_project_id(self, abbrev: str) -> Optional[int]:
+        """Return the iNat project id from the DB, for the guild's workspace.
+
+        Same missing override as `inat_place_id`: `match_project` calls this.
+        """
+        layered = self.ensure_layered_workspace()
+        return await layered.inat_project_id(abbrev, scope_key=self.workspace_scope_key)
+
     def close(self) -> None:
         """Close the writable store if this workspace owns it.
 
