@@ -63,6 +63,7 @@ default-groups = "all"
 constraint-dependencies = [
     "certifi>=2026.10.18",
     "cryptography>=50.0.0",
+    "filelock>=4.3.2,<5",
     "urllib3>=2.8.0",
     "virtualenv>=21.14.9",
 ]
