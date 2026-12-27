@@ -47,7 +47,7 @@ jobs:
     # Red-DiscordBot/DRONEFLY-PATCHES.md), resolved by path like the siblings.
     - uses: actions/checkout@v7.0.0
       with:
-        repository: synrg/Red-DiscordBot
+        repository: dronefly-garden/Red-DiscordBot
         ref: dronefly/3.5
         path: Red-DiscordBot
 

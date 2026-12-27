@@ -9,7 +9,7 @@
 # the refs another host (production) is running.
 #
 # Nothing here generates a monorepo: the root is cloned from its own repository
-# (`synrg/dronefly-monorepo`), so its `pyproject.toml`, `uv.lock` and workspace file are
+# (`dronefly-garden/dronefly-monorepo`), so its `pyproject.toml`, `uv.lock` and workspace file are
 # the real ones. An existing monorepo checkout is adopted unchanged.
 set -euo pipefail
 
@@ -62,8 +62,8 @@ MONOREPO_OPT=""
 COMMAND=""
 
 ORG="${DRONEFLY_ORG:-dronefly-garden}"
-MONOREPO_SLUG="${DRONEFLY_MONOREPO_SLUG:-synrg/dronefly-monorepo}"
-FORK_SLUG="${DRONEFLY_FORK_SLUG:-synrg/Red-DiscordBot}"
+MONOREPO_SLUG="${DRONEFLY_MONOREPO_SLUG:-dronefly-garden/dronefly-monorepo}"
+FORK_SLUG="${DRONEFLY_FORK_SLUG:-dronefly-garden/Red-DiscordBot}"
 FORK_BRANCH="${DRONEFLY_FORK_BRANCH:-dronefly/3.5}"
 
 # The checkouts in the workspace, in report order. `dronefly-monorepo` is resolved

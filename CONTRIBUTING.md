@@ -41,7 +41,7 @@ that root: `./setup.sh init --monorepo ~/work/dronefly-monorepo`. `--no-hooks` a
 `--no-vscode` skip the two optional steps, and `--dry-run` prints the plan and changes
 nothing.
 
-`Red-DiscordBot` is our fork (`synrg/Red-DiscordBot`, branch `dronefly/3.5`), which the
+`Red-DiscordBot` is our fork (`dronefly-garden/Red-DiscordBot`, branch `dronefly/3.5`), which the
 bot's `pyproject.toml` resolves by path. Tests run per repository:
 `cd dronefly-core && uv run --project ../dronefly-monorepo pytest -q`.
 
