@@ -1,0 +1,59 @@
+name: Legacy install
+
+# The 0.6 line is the last revision the Downloader can install: `main` pins
+# library versions that are not on PyPI yet (see README.md, INSTALL.md). This job
+# resolves `legacy-0.6`'s requirements against PyPI the way Red does -
+# `pip install -U -t <Downloader lib> <requirements>` - so the claim that it still
+# installs stays true. It is scheduled because PyPI, not this repo, is what can
+# break it: a yanked version, or a pin added to something we depend on.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  resolve:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7.0.0
+      with:
+        ref: legacy-0.6
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v8.3.2
+      with:
+        python-version: "3.11"
+
+    # 3.11 is the deployed interpreter, and Red 3.5.x requires <3.12.
+    - name: Resolve inatcog requirements the way the Downloader does
+      run: |
+        uv venv --quiet --seed --python 3.11 /tmp/downloader-venv
+        /tmp/downloader-venv/bin/python - <<'PY'
+        import json
+        import pathlib
+        import subprocess
+        import sys
+        import tempfile
+
+        requirements = json.loads(
+            pathlib.Path("inatcog/info.json").read_text(encoding="utf-8")
+        )["requirements"]
+        print("Resolving:", " ".join(requirements))
+        with tempfile.TemporaryDirectory() as lib:
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "pip",
+                    "install",
+                    "--dry-run",
+                    "--upgrade",
+                    "--target",
+                    lib,
+                    *requirements,
+                ],
+                check=True,
+            )
+        PY

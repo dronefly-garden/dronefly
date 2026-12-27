@@ -17,6 +17,14 @@ below.
 
 **Caveat: Dronefly is in alpha stage of development and may break from one release to the next. At particular times in the development cycle, the cog may be uninstallable from the cog repo or contain regressions. Reach out to us on the [Support and Development Discord](README.md#support-and-development) if you need assistance.**
 
+**`inatcog` is uninstallable at present.** The 0.7 development code needs library
+versions that are not published yet, and its dependency floors conflict with the
+pins Red itself carries (Red 3.5.25 and later pin `filelock==3.16.1`, while this
+cog requires the security fixes in `filelock` 4.x). Restoring Downloader
+installs is planned for Red's 3.6 release, whose updated pins (aiohttp 3.14,
+filelock 4.x) are the ones this cog needs, together with publishing the 0.7
+libraries. `ebirdcog` has no such problem and installs normally.
+
 ## Prerequisites
 
 1. Install Red Bot V3: https://red-discordbot.readthedocs.io/en/latest/index.html
@@ -25,21 +33,40 @@ below.
 ```
 [p]load downloader
 ```
-4. Add the Dronefly repo and install one or both cogs with:
-```
-[p]repo add Dronefly https://github.com/dronefly-garden/dronefly
-[p]cog install Dronefly inatcog
-[p]cog install Dronefly ebirdcog
-```
 
 ## inatcog
 
-After adding the repo, install & load inatcog:
+The Downloader installs `inatcog` from the repository's default branch, whose
+requirements pin library versions that are not on PyPI, so `[p]cog install`
+fails with `No matching distribution found`. Until the 0.7 line is installable
+again, install the last revision that still is.
+
+### Installing from the legacy-0.6 branch
+
+The `legacy-0.6` branch is the 0.6 line of the cog - the last revision whose
+requirements resolve from PyPI. Add it as a repo and install from there:
 
 ```
-[p]cog install Dronefly inatcog
+[p]repo add Dronefly-legacy https://github.com/dronefly-garden/dronefly legacy-0.6
+[p]cog install Dronefly-legacy inatcog
 [p]load inatcog
 ```
+
+If you previously added the `Dronefly` repo, you can leave it in place: the
+branch above is added under a different name, and only the repo you install from
+matters. `[p]repo delete Dronefly` removes the unused one; it does not uninstall
+the cog.
+
+Caveats:
+
+- **Unsupported.** This is 0.6-era code, superseded by the 0.7 rewrite. We do
+  not run it, we do not fix bugs in it, and we do not backport later security
+  floors to it.
+- **It pulls an extra copy of Red into the Downloader library directory.** The
+  branch requires `Red-DiscordBot>=3.5.24,<3.6`, which now resolves to 3.5.24
+  (3.5.25 and later pin `filelock==3.16.1`). That copy is inert - the library
+  directory is appended to `sys.path` after the bot's own environment - but it
+  is disk space you did not ask for.
 
 ### Taxon name autocompletion
 
@@ -59,9 +86,10 @@ command will still work, though, returning a
 
 *Note: This cog is no longer being actively developed. It is still supported, but no new features will be added.*
 
-After adding the repo as per Installation, install & load ebirdcog:
+Add the repo, then install & load ebirdcog:
 
 ```
+[p]repo add Dronefly https://github.com/dronefly-garden/dronefly
 [p]cog install Dronefly ebirdcog
 [p]load ebirdcog
 ```

@@ -8,6 +8,21 @@ Dronefly is a bot for naturalists that gives users access to
 [iNaturalist](https://www.inaturalist.org) on [Discord](https://discord.com)
 chat.
 
+## Installing inatcog
+
+**`inatcog` cannot be installed with Red's Downloader (`[p]cog install`) at
+present.** The 0.7 development code needs library versions that are not
+published yet, and its dependency floors conflict with the pins Red itself
+carries (Red 3.5.25 and later pin `filelock==3.16.1`, while this cog requires
+the security fixes in `filelock` 4.x). Restoring Downloader installs is planned
+for Red's 3.6 release, whose updated pins (aiohttp 3.14, filelock 4.x) are the
+ones this cog needs, together with publishing the 0.7 libraries.
+
+The last revision that still installs is the `legacy-0.6` branch: see
+[Installing from the legacy-0.6 branch](INSTALL.md#installing-from-the-legacy-06-branch).
+That is 0.6-era code, superseded by the 0.7 rewrite - we do not run it and do
+not support it. `ebirdcog` is unaffected and installs normally.
+
 ## Documentation
 
 - [Dronefly Bot Wiki](https://github.com/dronefly-garden/dronefly/wiki)
