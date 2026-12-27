@@ -93,7 +93,36 @@ From the `dronefly` checkout:
 ./setup.sh status      # branches, HEADs, local changes, venv versions
 ```
 
-Then `[p]reload inatcog` in Discord (or restart the bot) to pick up the new code.
+### load, reload or restart
+
+What to run in Discord depends on what moved:
+
+| what changed | command |
+|---|---|
+| `inatcog/` itself - the cog's own code | `[p]reload inatcog` |
+| `dronefly-core`, `dronefly-discord`, `dronefly-miner`, `Red-DiscordBot`, or a dependency in the venv | `[p]restart` |
+| the cog is not loaded yet (first install, or after `[p]unload`) | `[p]load inatcog` |
+
+`[p]reload` unloads the cog and re-imports everything under `inatcog/`, so edits inside the
+cog package are picked up. The libraries are separate packages, installed editable from the
+sibling checkouts and imported once into the running process - a reload does not re-read
+them - so **any `./setup.sh update` that touches `dronefly-*` or `Red-DiscordBot` needs
+`[p]restart`**. When in doubt, restart. `ebirdcog` follows the same rules (`[p]reload
+ebirdcog`).
+
+### Making `[p]restart` work
+
+`[p]restart` quits with exit code 26 and leaves it to whatever started the bot to bring it
+back; `[p]shutdown` (exit 0) stops it for good. Three ways to have that handled:
+
+- **The launcher** - start the bot with `dronefly-bots/bin/run_dev_bot <Instance>` (next to
+  the checkouts): it relaunches on exit code 26 and stops on any other. It runs Red with
+  `--mentionable --dev` (Red's developer commands), as our development instances do.
+- **systemd** - the unit in `dronefly-bots/systemd/red@.service` has
+  `RestartForceExitStatus=26`, so `[p]restart` works under it; `systemctl restart
+  red@<Instance>` works too.
+- **A bare `uv run redbot <Instance>`** - `[p]restart` just exits the process, and you
+  start it again yourself.
 
 ## Notes
 

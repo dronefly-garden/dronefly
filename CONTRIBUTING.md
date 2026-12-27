@@ -45,6 +45,14 @@ nothing.
 bot's `pyproject.toml` resolves by path. Tests run per repository:
 `cd dronefly-core && uv run --project ../dronefly-monorepo pytest -q`.
 
+### Dev loop: load, reload or restart
+
+`[p]reload inatcog` picks up changes inside `inatcog/` (the cog package); anything outside
+it - `dronefly-core`, `dronefly-discord`, `dronefly-miner`, `Red-DiscordBot`, the venv's
+dependencies - stays imported in the running process and needs `[p]restart`. Start a dev
+instance with `dronefly-bots/bin/run_dev_bot <Instance>` so `[p]restart` actually relaunches
+it. `INSTALL.md` has the table and the other restart options.
+
 ## Branch Naming
 
 Use lowercase `kebab-case` with a descriptive type prefix:
