@@ -14,6 +14,37 @@ domain logic and specialized layers are extracted into dedicated repositories un
 - **`bombus`** — Standalone `discord.py` bot port.
 - **`dronefly-doc`** — Project documentation (Read the Docs).
 
+## Getting set up
+
+Development and production share one layout: a `dronefly-monorepo` checkout whose parent
+directory holds the sibling checkouts (`dronefly`, `dronefly-core`, `dronefly-discord`,
+`dronefly-cli`, `dronefly-miner`, `dronefly-doc`, `dronefly-bots`, `Red-DiscordBot`), with
+the single virtualenv in `dronefly-monorepo/.venv`.
+
+From a clone of this repository (`dronefly`):
+
+```
+./setup.sh                 # or: ./setup.sh init - clone what is missing, sync the venv
+./setup.sh status          # branches, HEADs, local changes, venv versions
+./setup.sh update          # fast-forward every checkout, re-sync the venv
+./setup.sh help            # all options
+```
+
+`init` clones the `dronefly-monorepo` root (its `pyproject.toml`, `uv.lock` and
+`dronefly.code-workspace` are tracked there), clones whichever sibling checkouts are
+missing, runs `uv sync --locked`, installs the pre-commit hooks, and writes per-checkout
+VS Code settings where there are none. It never regenerates or overwrites a checkout that
+already exists.
+
+To work in a monorepo that already exists - the developer's, say - point the script at
+that root: `./setup.sh init --monorepo ~/work/dronefly-monorepo`. `--no-hooks` and
+`--no-vscode` skip the two optional steps, and `--dry-run` prints the plan and changes
+nothing.
+
+`Red-DiscordBot` is our fork (`synrg/Red-DiscordBot`, branch `dronefly/3.5`), which the
+bot's `pyproject.toml` resolves by path. Tests run per repository:
+`cd dronefly-core && uv run --project ../dronefly-monorepo pytest -q`.
+
 ## Branch Naming
 
 Use lowercase `kebab-case` with a descriptive type prefix:

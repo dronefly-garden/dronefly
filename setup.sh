@@ -1,203 +1,508 @@
 #!/usr/bin/env bash
+# Dronefly workspace setup: create, adopt, update, inspect or mirror a workspace.
+#
+# Development and production have the same shape: a `dronefly-monorepo` checkout whose
+# parent directory holds the sibling checkouts (`dronefly`, `dronefly-core`,
+# `dronefly-discord`, `dronefly-cli`, `dronefly-miner`, `dronefly-doc`, `dronefly-bots`,
+# `Red-DiscordBot`), with the one virtualenv in `dronefly-monorepo/.venv`. This script
+# makes that shape, keeps it current, reports on it, and can put this host's checkouts on
+# the refs another host (production) is running.
+#
+# Nothing here generates a monorepo: the root is cloned from its own repository
+# (`synrg/dronefly-monorepo`), so its `pyproject.toml`, `uv.lock` and workspace file are
+# the real ones. An existing monorepo checkout is adopted unchanged.
 set -euo pipefail
 
-# NOTE: Maintained on the `feat-taxon-autocomplete` branch while `pyinaturalist` and
-# `pyinaturalist-convert` use temporary git sources. Before merging back into `main`,
-# replace git dependencies/sources with published versioned releases.
+PROG="$(basename "$0")"
 
-# 1. Configuration & Prereq Checks
-ORG_NAME="dronefly-garden"
-ALL_REPOS=("dronefly-cli" "dronefly-core" "dronefly-discord" "dronefly-doc" "dronefly-miner" "dronefly")
-TARGET_PYTHON="3.11"
+usage() {
+    cat <<'EOF'
+Usage: setup.sh [command] [options]
 
-echo "=== Setting up Dronefly Monorepo Workspace ==="
+Commands:
+  init      Create or complete this workspace: clone the missing checkouts beside this
+            one, sync the monorepo virtualenv, install the git hooks and (optionally)
+            write VS Code settings. This is the default when no command is given. An
+            existing monorepo checkout is adopted as it is - nothing in it is rewritten.
+  update    Fast-forward every checkout to its upstream branch, then re-sync the
+            virtualenv. A checkout with uncommitted changes, no upstream, or a detached
+            HEAD is skipped and reported, never forced.
+  status    Report what is here: each checkout's branch and HEAD, whether it has local
+            changes, and the virtualenv's Python and key package versions. Read-only.
+  sync      Put this host's checkouts on the refs another host is running, then re-sync
+            the virtualenv. For the standby mirroring production.
 
-for cmd in git python3 uv; do
-    if ! command -v "$cmd" &> /dev/null; then
-        echo "Error: Required tool '$cmd' is not installed." >&2
-        exit 1
+  help      Show this text (also -h, --help).
+
+Options:
+  --monorepo DIR    Use DIR as the monorepo root instead of ../dronefly-monorepo; its
+                    parent directory holds the sibling checkouts. Use this to work in an
+                    existing monorepo - the developer's, say - instead of a new one.
+  --python VERSION  Interpreter for the virtualenv, passed to `uv sync`. Default: what
+                    the monorepo's .python-version asks for (3.11).
+  --org NAME        GitHub organisation for checkouts that have to be cloned
+                    (default: dronefly-garden). Red-DiscordBot always comes from our fork.
+  --no-hooks        Do not install pre-commit hooks (init).
+  --no-vscode       Do not write per-checkout VS Code settings (init).
+  --from USER@HOST  sync: the host to copy refs from, e.g. --from redbot@bgpc.
+  --from-dir DIR    sync: that host's checkout directory (default: /home/redbot).
+  --dry-run         Print what would be done and change nothing.
+
+Environment: DRONEFLY_ORG, DRONEFLY_MONOREPO_SLUG, DRONEFLY_FORK_SLUG, DRONEFLY_FORK_BRANCH.
+EOF
+}
+
+DRY_RUN=0
+NO_HOOKS=0
+NO_VSCODE=0
+TARGET_PYTHON=""
+FROM_HOST=""
+FROM_DIR="/home/redbot"
+MONOREPO_OPT=""
+COMMAND=""
+
+ORG="${DRONEFLY_ORG:-dronefly-garden}"
+MONOREPO_SLUG="${DRONEFLY_MONOREPO_SLUG:-synrg/dronefly-monorepo}"
+FORK_SLUG="${DRONEFLY_FORK_SLUG:-synrg/Red-DiscordBot}"
+FORK_BRANCH="${DRONEFLY_FORK_BRANCH:-dronefly/3.5}"
+
+# The checkouts in the workspace, in report order. `dronefly-monorepo` is resolved
+# through --monorepo; `dronefly` is usually the checkout this script lives in.
+REPOS="dronefly-monorepo dronefly dronefly-core dronefly-discord dronefly-cli dronefly-miner dronefly-doc Red-DiscordBot dronefly-bots"
+# What init clones beside the monorepo (dronefly itself and the monorepo are handled apart).
+SIBLINGS="dronefly-core dronefly-discord dronefly-cli dronefly-miner dronefly-doc dronefly-bots Red-DiscordBot"
+
+say() { printf '%s\n' "$*"; }
+warn() { printf '%s: %s\n' "$PROG" "$*" >&2; }
+die() { printf '%s: %s\n' "$PROG" "$*" >&2; exit 2; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+run() {
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '+'
+        printf ' %q' "$@"
+        printf '\n'
+    else
+        "$@"
     fi
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        init|update|status|sync)
+            [ -z "$COMMAND" ] || die "two commands given: $COMMAND and $1"
+            COMMAND="$1"
+            ;;
+        help|-h|--help) usage; exit 0 ;;
+        --monorepo)
+            shift
+            [ $# -gt 0 ] || die "--monorepo needs a directory"
+            MONOREPO_OPT="$1"
+            ;;
+        --python)
+            shift
+            [ $# -gt 0 ] || die "--python needs a version"
+            TARGET_PYTHON="$1"
+            ;;
+        --org)
+            shift
+            [ $# -gt 0 ] || die "--org needs a name"
+            ORG="$1"
+            ;;
+        --from)
+            shift
+            [ $# -gt 0 ] || die "--from needs USER@HOST"
+            FROM_HOST="$1"
+            ;;
+        --from-dir)
+            shift
+            [ $# -gt 0 ] || die "--from-dir needs a directory"
+            FROM_DIR="$1"
+            ;;
+        --no-hooks) NO_HOOKS=1 ;;
+        --no-vscode) NO_VSCODE=1 ;;
+        --dry-run) DRY_RUN=1 ;;
+        *) die "unknown option: $1 (try '$PROG help')" ;;
+    esac
+    shift
 done
+[ -n "$COMMAND" ] || COMMAND=init
 
-if ! command -v uvx &> /dev/null && ! command -v pre-commit &> /dev/null; then
-    echo "Error: Neither 'uvx' nor 'pre-commit' is installed." >&2
-    exit 1
-fi
-
-# Ensure Python 3.11 is available via uv
-if ! uv python find "$TARGET_PYTHON" &> /dev/null; then
-    echo "Python $TARGET_PYTHON not found. Installing via uv..."
-    uv python install "$TARGET_PYTHON"
-fi
-
-# 2. Establish Monorepo Directory Structure and Clones
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DRONEFLY_DIR="$SCRIPT_DIR"
-PARENT_DIR="$(dirname "$DRONEFLY_DIR")"
-MONOREPO_DIR="$PARENT_DIR/dronefly-monorepo"
 
-echo "Dronefly repo dir: $DRONEFLY_DIR"
-echo "Ensuring monorepo root at: $MONOREPO_DIR"
-mkdir -p "$MONOREPO_DIR"
-
-# Ensure all repositories exist in the parent directory
-cd "$PARENT_DIR"
-for repo in "${ALL_REPOS[@]}"; do
-    if [ ! -d "$repo" ]; then
-        echo "Cloning missing repository: $repo..."
-        git clone "https://github.com/$ORG_NAME/$repo.git"
-    else
-        echo "Repository already exists locally: $repo"
-    fi
-done
-
-# 3. Prepare Monorepo Directory (exclude dronefly-cli and dronefly-doc from uv lock)
-cd "$MONOREPO_DIR"
-for link in "dronefly-cli" "dronefly-doc"; do
-    if [ -L "$link" ]; then
-        rm "$link"
-    fi
-done
-
-cat << 'EOF' > .gitignore
-.venv/
-__pycache__/
-*.pyc
-*.egg-info/
-dist/
-build/
-tmp/
-EOF
-
-# 4. Write .python-version for Monorepo Root
-echo "Generating monorepo root .python-version ($TARGET_PYTHON)..."
-echo "$TARGET_PYTHON" > .python-version
-
-# 5. Write Root pyproject.toml
-echo "Generating root pyproject.toml..."
-cat << 'EOF' > pyproject.toml
-[project]
-name = "dronefly-monorepo"
-version = "0.7.0.dev1"
-requires-python = ">=3.11.5,<3.12"
-dependencies = []
-
-[tool.uv.workspace]
-members = []
-
-[tool.uv.sources]
-dronefly = { path = "../dronefly", editable = true }
-dronefly-cli = { path = "../dronefly-cli", editable = true }
-dronefly-core = { path = "../dronefly-core", editable = true }
-dronefly-discord = { path = "../dronefly-discord", editable = true }
-dronefly-miner = { path = "../dronefly-miner", editable = true }
-pyinaturalist = { git = "https://github.com/pyinat/pyinaturalist.git", rev = "main" }
-pyinaturalist-convert = { git = "https://github.com/pyinat/pyinaturalist-convert.git", rev = "main" }
-
-[tool.uv]
-default-groups = ["members", "dev"]
-override-dependencies = [
-    "starlette>=0.35",
-]
-
-[dependency-groups]
-members = [
-    "dronefly",
-    "dronefly-cli",
-    "dronefly-core",
-    "dronefly-discord",
-    "dronefly-miner",
-]
-dev = [
-    "pip",
-    "pyinaturalist",
-    "tomlkit",
-]
-EOF
-
-# 6. Create Virtual Environment, Lock & Sync Monorepo Dependencies, & Pre-commit
-echo "Creating monorepo root virtual environment..."
-uv venv --python "$TARGET_PYTHON" --seed --clear
-
-echo "Locking and syncing monorepo dependencies..."
-uv lock
-uv sync
-
-echo "Configuring .python-version and pre-commit hooks for repositories..."
-for repo in "${ALL_REPOS[@]}"; do
-    REPO_PATH="$PARENT_DIR/$repo"
-    if [ -d "$REPO_PATH" ]; then
-        echo "Configuring $repo..."
-        (
-            cd "$REPO_PATH"
-            echo "$TARGET_PYTHON" > .python-version
-            if [ -f ".pre-commit-config.yaml" ]; then
-                echo "Installing pre-commit hooks for $repo..."
-                if command -v uvx &> /dev/null; then
-                    uvx pre-commit install
-                else
-                    pre-commit install
-                fi
-            fi
-        )
-    fi
-done
-
-# 7. Configure VS Code Multi-Root Workspace and Member Settings
-echo "Configuring VS Code workspace and member settings..."
-
-rm -f "$MONOREPO_DIR/.vscode/settings.json"
-if [ -d "$MONOREPO_DIR/.vscode" ] && [ -z "$(ls -A "$MONOREPO_DIR/.vscode")" ]; then
-    rmdir "$MONOREPO_DIR/.vscode"
+if [ -n "$MONOREPO_OPT" ]; then
+    MONOREPO_DIR="$MONOREPO_OPT"
+else
+    MONOREPO_DIR="$(dirname "$DRONEFLY_DIR")/dronefly-monorepo"
 fi
+case "$MONOREPO_DIR" in
+    /*) : ;;
+    *) MONOREPO_DIR="$PWD/$MONOREPO_DIR" ;;
+esac
+while [ "${MONOREPO_DIR%/}" != "$MONOREPO_DIR" ] && [ "$MONOREPO_DIR" != "/" ]; do
+    MONOREPO_DIR="${MONOREPO_DIR%/}"
+done
+WORKSPACE_DIR="$(dirname "$MONOREPO_DIR")"
 
-cat << 'EOF' > "$MONOREPO_DIR/dronefly.code-workspace"
-{
-    "folders": [
-        { "name": "monorepo", "path": "." },
-        { "name": "dronefly", "path": "../dronefly" },
-        { "name": "dronefly-core", "path": "../dronefly-core" },
-        { "name": "dronefly-discord", "path": "../dronefly-discord" },
-        { "name": "dronefly-miner", "path": "../dronefly-miner" },
-        { "name": "dronefly-cli", "path": "../dronefly-cli" },
-        { "name": "dronefly-doc", "path": "../dronefly-doc" }
-    ],
-    "settings": {
-        "python.defaultInterpreterPath": "${workspaceFolder:monorepo}/.venv/bin/python",
-        "python.analysis.diagnosticMode": "workspace",
-        "python.analysis.extraPaths": [
-            ".",
-            "../dronefly",
-            "../dronefly-core",
-            "../dronefly-discord",
-            "../dronefly-miner",
-            "../dronefly-cli",
-            "../dronefly-doc"
-        ]
-    }
+# Where a checkout lives. `dronefly-monorepo` is the root we were pointed at, and
+# `dronefly` is this checkout when it does not sit beside that root.
+repo_dir() {
+    case "$1" in
+        dronefly-monorepo) printf '%s\n' "$MONOREPO_DIR" ;;
+        dronefly)
+            if [ -d "$WORKSPACE_DIR/dronefly/.git" ] || [ "$WORKSPACE_DIR" = "$DRONEFLY_DIR" ]; then
+                printf '%s\n' "$WORKSPACE_DIR/dronefly"
+            else
+                printf '%s\n' "$DRONEFLY_DIR"
+            fi
+            ;;
+        *) printf '%s\n' "$WORKSPACE_DIR/$1" ;;
+    esac
 }
-EOF
 
-for repo in "${ALL_REPOS[@]}"; do
-    REPO_PATH="$PARENT_DIR/$repo"
-    if [ -d "$REPO_PATH" ]; then
-        MEMBER_VSCODE="$REPO_PATH/.vscode"
-        mkdir -p "$MEMBER_VSCODE"
-        cat << 'EOF' > "$MEMBER_VSCODE/settings.json"
+is_checkout() { [ -d "$1/.git" ]; }
+
+is_dirty() { [ -n "$(git -C "$1" status --porcelain 2>/dev/null || true)" ]; }
+
+sync_env() {
+    local dir="$MONOREPO_DIR" args
+    if [ -f "$dir/pyproject.toml" ]; then
+        if [ -f "$dir/uv.lock" ]; then
+            args="sync --locked"
+        else
+            args="sync"
+            warn "$dir has no uv.lock; syncing without --locked"
+        fi
+    elif [ "$DRY_RUN" -eq 1 ]; then
+        # A dry run may be about to clone the monorepo; show the intent, change nothing.
+        args="sync --locked"
+    else
+        die "no monorepo at $dir - run '$PROG init', or pass --monorepo DIR"
+    fi
+    if [ "$DRY_RUN" -eq 1 ]; then
+        say "+ (cd $dir && uv $args${TARGET_PYTHON:+ --python $TARGET_PYTHON})"
+        return
+    fi
+    say "venv     : syncing $dir/.venv"
+    # $args is a fixed list ("sync --locked" or "sync") and must split into words.
+    if [ -n "$TARGET_PYTHON" ]; then
+        ( cd "$dir" && uv $args --python "$TARGET_PYTHON" )
+    else
+        ( cd "$dir" && uv $args )
+    fi
+}
+
+clone_repo() {
+    local repo="$1" dir
+    dir="$(repo_dir "$repo")"
+    if [ "$repo" = "Red-DiscordBot" ]; then
+        run git clone --branch "$FORK_BRANCH" "https://github.com/$FORK_SLUG.git" "$dir"
+    else
+        run git clone "https://github.com/$ORG/$repo.git" "$dir"
+    fi
+}
+
+install_hooks() {
+    local repo dir runner
+    if have uvx; then
+        runner="uvx"
+    elif have pre-commit; then
+        runner="pre-commit"
+    else
+        die "neither uvx nor pre-commit is installed (needed for the git hooks; --no-hooks skips this)"
+    fi
+    for repo in $SIBLINGS dronefly; do
+        dir="$(repo_dir "$repo")"
+        is_checkout "$dir" || continue
+        [ -f "$dir/.pre-commit-config.yaml" ] || continue
+        if [ "$DRY_RUN" -eq 1 ]; then
+            say "+ (cd $dir && $runner pre-commit install)"
+            continue
+        fi
+        if [ "$runner" = "uvx" ]; then
+            ( cd "$dir" && uvx pre-commit install >/dev/null )
+        else
+            ( cd "$dir" && pre-commit install >/dev/null )
+        fi
+        say "hooks    : $repo"
+    done
+}
+
+write_vscode() {
+    local dir repo settings paths other
+    dir="$MONOREPO_DIR"
+    if [ -f "$dir/dronefly.code-workspace" ]; then
+        say "vscode   : $dir/dronefly.code-workspace (existing)"
+    else
+        warn "$dir has no dronefly.code-workspace (it is tracked in $MONOREPO_SLUG)"
+    fi
+    # Per-checkout settings, for opening a checkout on its own. Skipped when the file
+    # already exists, or is tracked by git (dronefly-miner tracks its own).
+    for repo in $SIBLINGS dronefly; do
+        dir="$(repo_dir "$repo")"
+        is_checkout "$dir" || continue
+        settings="$dir/.vscode/settings.json"
+        [ -e "$settings" ] && continue
+        if git -C "$dir" ls-files --error-unmatch .vscode/settings.json >/dev/null 2>&1; then
+            continue
+        fi
+        if [ "$DRY_RUN" -eq 1 ]; then
+            say "+ write $settings"
+            continue
+        fi
+        paths=""
+        for other in dronefly dronefly-core dronefly-discord dronefly-miner dronefly-cli dronefly-doc dronefly-bots Red-DiscordBot; do
+            paths="$paths
+        \"../$other\","
+        done
+        paths="${paths%,}"
+        mkdir -p "$dir/.vscode"
+        cat > "$settings" <<EOF
 {
-    "python.defaultInterpreterPath": "${workspaceFolder}/../dronefly-monorepo/.venv/bin/python",
+    "python.defaultInterpreterPath": "$MONOREPO_DIR/.venv/bin/python",
     "python.analysis.diagnosticMode": "workspace",
-    "python.analysis.extraPaths": [
-        "../dronefly",
-        "../dronefly-cli",
-        "../dronefly-core",
-        "../dronefly-discord",
-        "../dronefly-doc",
-        "../dronefly-miner"
+    "python.analysis.extraPaths": [$paths
     ]
 }
 EOF
-    fi
-done
+        say "vscode   : $repo/.vscode/settings.json"
+    done
+}
 
-echo "=== Monorepo setup successfully completed at: $MONOREPO_DIR ==="
+cmd_init() {
+    have git || die "git is not installed"
+    have uv || die "uv is not installed (https://docs.astral.sh/uv)"
+    local repo dir
+
+    if [ -f "$MONOREPO_DIR/pyproject.toml" ]; then
+        say "monorepo : $MONOREPO_DIR (existing)"
+    elif [ -e "$MONOREPO_DIR" ] && [ -n "$(ls -A "$MONOREPO_DIR" 2>/dev/null || true)" ]; then
+        die "$MONOREPO_DIR exists but is not a dronefly-monorepo checkout (no pyproject.toml)"
+    else
+        say "monorepo : cloning $MONOREPO_SLUG into $MONOREPO_DIR"
+        mkdir -p "$(dirname "$MONOREPO_DIR")"
+        run git clone "https://github.com/$MONOREPO_SLUG.git" "$MONOREPO_DIR"
+    fi
+
+    for repo in $SIBLINGS; do
+        dir="$(repo_dir "$repo")"
+        if is_checkout "$dir"; then
+            say "present  : $repo"
+            continue
+        fi
+        if [ -e "$dir" ] && [ -n "$(ls -A "$dir" 2>/dev/null || true)" ]; then
+            warn "skip $repo: $dir exists and is not a git checkout"
+            continue
+        fi
+        say "clone    : $repo"
+        clone_repo "$repo" || warn "could not clone $repo"
+    done
+
+    dir="$(repo_dir dronefly)"
+    is_checkout "$dir" || warn "dronefly is not a git checkout at $dir"
+
+    sync_env
+    [ "$NO_HOOKS" -eq 1 ] || install_hooks
+    [ "$NO_VSCODE" -eq 1 ] || write_vscode
+
+    say ""
+    say "Workspace: $WORKSPACE_DIR"
+    say "  tests    cd dronefly-core && uv run --project ../dronefly-monorepo pytest -q"
+    say "  status   $PROG status"
+    say "  update   $PROG update"
+    say "  editor   code $MONOREPO_DIR/dronefly.code-workspace"
+}
+
+cmd_update() {
+    have git || die "git is not installed"
+    have uv || die "uv is not installed"
+    local repo dir branch before after failed=0
+    for repo in $REPOS; do
+        dir="$(repo_dir "$repo")"
+        if ! is_checkout "$dir"; then
+            warn "missing: $repo ($dir)"
+            failed=1
+            continue
+        fi
+        if is_dirty "$dir"; then
+            say "skip     : $repo (uncommitted changes)"
+            continue
+        fi
+        branch="$(git -C "$dir" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
+        if [ "$branch" = "HEAD" ]; then
+            say "skip     : $repo (detached HEAD at $(git -C "$dir" rev-parse --short HEAD))"
+            continue
+        fi
+        before="$(git -C "$dir" rev-parse --short HEAD)"
+        if [ "$DRY_RUN" -eq 1 ]; then
+            say "+ git -C $dir fetch --prune --quiet"
+            say "+ git -C $dir merge --ff-only origin/$branch"
+            continue
+        fi
+        if ! git -C "$dir" fetch --prune --quiet; then
+            say "FAILED   : $repo (could not fetch)"
+            failed=1
+            continue
+        fi
+        # Prefer the configured upstream; fall back to origin/<branch> for a local branch
+        # that tracks nothing yet (the fork's dronefly/3.5 was created that way).
+        if git -C "$dir" rev-parse --verify -q '@{upstream}' >/dev/null 2>&1; then
+            target='@{upstream}'
+        elif git -C "$dir" rev-parse --verify -q "refs/remotes/origin/$branch" >/dev/null 2>&1; then
+            target="origin/$branch"
+        else
+            say "skip     : $repo ($branch has no upstream)"
+            continue
+        fi
+        if ! git -C "$dir" merge --ff-only --quiet "$target" >/dev/null 2>&1; then
+            say "FAILED   : $repo ($branch did not fast-forward from $target; sort it out by hand)"
+            failed=1
+            continue
+        fi
+        after="$(git -C "$dir" rev-parse --short HEAD)"
+        if [ "$before" = "$after" ]; then
+            say "current  : $repo $branch $after"
+        else
+            say "updated  : $repo $branch $before -> $after"
+        fi
+    done
+
+    sync_env
+    [ "$failed" -eq 0 ] || exit 1
+}
+
+cmd_status() {
+    local repo dir branch head state venv
+    say "workspace: $WORKSPACE_DIR"
+    say "monorepo : $MONOREPO_DIR"
+    say ""
+    printf '%-18s %-22s %-9s %s\n' CHECKOUT BRANCH HEAD STATE
+    for repo in $REPOS; do
+        dir="$(repo_dir "$repo")"
+        if ! is_checkout "$dir"; then
+            printf '%-18s %s\n' "$repo" "missing"
+            continue
+        fi
+        branch="$(git -C "$dir" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
+        head="$(git -C "$dir" rev-parse --short HEAD 2>/dev/null || echo '?')"
+        if is_dirty "$dir"; then state="dirty"; else state="clean"; fi
+        printf '%-18s %-22s %-9s %s\n' "$repo" "$branch" "$head" "$state"
+    done
+
+    venv="$MONOREPO_DIR/.venv/bin/python"
+    say ""
+    if [ ! -x "$venv" ]; then
+        say "venv     : missing (no $venv); run '$PROG init'"
+        return 0
+    fi
+    "$venv" - <<'PY'
+import platform
+import sys
+from importlib.metadata import PackageNotFoundError, version
+
+print("python   :", platform.python_version(), f"({sys.executable})")
+for name in (
+    "Red-DiscordBot",
+    "aiohttp",
+    "filelock",
+    "discord.py",
+    "dronefly-core",
+    "dronefly-discord",
+    "dronefly-miner",
+):
+    try:
+        print(f"{name:<17}: {version(name)}")
+    except PackageNotFoundError:
+        print(f"{name:<17}: MISSING")
+PY
+}
+
+cmd_sync() {
+    [ -n "$FROM_HOST" ] || die "sync needs --from USER@HOST (the host whose refs to mirror)"
+    have git || die "git is not installed"
+    have ssh || die "ssh is not installed"
+    have uv || die "uv is not installed"
+
+    local repo rdir info sha branch url dir failed=0
+    for repo in $REPOS; do
+        rdir="$FROM_DIR/$repo"
+        if ! info="$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$FROM_HOST" \
+            "git -C '$rdir' rev-parse --verify HEAD 2>/dev/null && git -C '$rdir' branch --show-current 2>/dev/null && git -C '$rdir' remote get-url origin 2>/dev/null")"; then
+            warn "not on $FROM_HOST: $rdir"
+            failed=1
+            continue
+        fi
+        sha="$(printf '%s\n' "$info" | sed -n 1p)"
+        branch="$(printf '%s\n' "$info" | sed -n 2p)"
+        url="$(printf '%s\n' "$info" | sed -n 3p)"
+        dir="$(repo_dir "$repo")"
+        say "ref      : $repo ${branch:-(detached)} $sha (from $FROM_HOST)"
+
+        if ! is_checkout "$dir"; then
+            if [ -e "$dir" ] && [ -n "$(ls -A "$dir" 2>/dev/null || true)" ]; then
+                warn "skip $repo: $dir exists and is not a git checkout"
+                failed=1
+                continue
+            fi
+            if [ -n "$branch" ]; then
+                run git clone --branch "$branch" "$url" "$dir"
+            else
+                run git clone "$url" "$dir"
+            fi
+            [ "$DRY_RUN" -eq 1 ] && continue
+        fi
+
+        if is_dirty "$dir"; then
+            warn "skip $repo: uncommitted changes in $dir"
+            failed=1
+            continue
+        fi
+        if [ "$DRY_RUN" -eq 1 ]; then
+            say "+ git -C $dir fetch --prune --quiet origin"
+            say "+ git -C $dir checkout -B ${branch:---detach} $sha"
+            continue
+        fi
+        if ! git -C "$dir" fetch --prune --quiet origin; then
+            warn "FAILED $repo: could not fetch from origin ($url)"
+            failed=1
+            continue
+        fi
+        # The mirror can only take what is on origin: a commit that exists only on the
+        # source host has to be pushed first.
+        if ! git -C "$dir" cat-file -e "$sha^{commit}" 2>/dev/null; then
+            warn "FAILED $repo: $sha on $FROM_HOST is not on origin - push it first"
+            failed=1
+            continue
+        fi
+        if [ -n "$branch" ]; then
+            if ! git -C "$dir" checkout --quiet -B "$branch" "$sha"; then
+                warn "FAILED $repo: could not check out $branch at $sha"
+                failed=1
+                continue
+            fi
+        elif ! git -C "$dir" checkout --quiet --detach "$sha"; then
+            warn "FAILED $repo: could not detach at $sha"
+            failed=1
+            continue
+        fi
+        say "synced   : $repo ${branch:-(detached)} $(git -C "$dir" rev-parse --short HEAD)"
+    done
+
+    sync_env
+    say ""
+    say "Refs mirrored from $FROM_HOST:$FROM_DIR."
+    say "Not done here, by design: systemd units, /etc/systemd/system/red.env, instance"
+    say "data (bin/restore_redbot) and the miner database. On the standby the venv Python"
+    say "must be the primary's (pyenv 3.11.10): run this in redbot's pyenv shell, or pass"
+    say "--python 3.11.10. Verify from the primary with bin/check_standby."
+    [ "$failed" -eq 0 ] || exit 1
+}
+
+case "$COMMAND" in
+    init) cmd_init ;;
+    update) cmd_update ;;
+    status) cmd_status ;;
+    sync) cmd_sync ;;
+esac
+

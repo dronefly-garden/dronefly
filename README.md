@@ -30,6 +30,7 @@ not support it. `ebirdcog` is unaffected and installs normally.
 - [Dronefly Contributors](https://github.com/dronefly-garden/dronefly/blob/main/CONTRIBUTORS.md)
 - [Dronefly Privacy Policy](https://github.com/dronefly-garden/dronefly/blob/main/PRIVACY-POLICY.md)
 - [Dronefly Self-hosted Installation](https://github.com/dronefly-garden/dronefly/blob/main/INSTALL.md)
+- [Contributing and workspace setup](https://github.com/dronefly-garden/dronefly/blob/main/CONTRIBUTING.md)
 
 ## Support and Develpoment
 
