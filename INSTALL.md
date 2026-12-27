@@ -10,8 +10,99 @@ own Dronefly instance, most will find it simplest to just use Dronefly
 bot on Discord. You don't need to download anything from this site to do
 that.
 
-Otherwise, if you do want to run your own bot, follow the instructions
-below.
+Otherwise, if you do want to run your own bot, there are two ways to run the cogs:
+
+- **From a checkout** - the way the Dronefly bots themselves run, and the one that works
+  today: one virtualenv carrying Red from our fork and the `dronefly-*` libraries, with the
+  cog loaded by path. See [Running from a checkout](#running-from-a-checkout).
+- **In your own Red install, through Red's Downloader** - the usual cog route, but
+  `inatcog` cannot be installed that way right now. See
+  [Installing Dronefly cogs](#installing-dronefly-cogs).
+
+# Running from a checkout
+
+The cog is loaded from the `dronefly` checkout by path (`[p]addpath`), so it needs the
+virtualenv that `setup.sh` in this repository builds: that is the one that has Red from
+our fork and the `dronefly-core`, `dronefly-discord` and `dronefly-miner` libraries
+installed editable from the sibling checkouts. Those are the versions the 0.7 code needs,
+and they are not on PyPI yet.
+
+**Prerequisites:** `git` and [`uv`](https://docs.astral.sh/uv) (Python 3.11 comes from uv),
+plus a Discord bot application and token as for any Red bot.
+
+## 1. Get the workspace
+
+```
+git clone https://github.com/dronefly-garden/dronefly
+cd dronefly
+./setup.sh
+```
+
+`setup.sh` clones `dronefly-monorepo` and the sibling checkouts next to `dronefly` (including
+`Red-DiscordBot`, our fork), syncs the single virtualenv `dronefly-monorepo/.venv` with
+`uv sync --locked`, and installs the git hooks. `dronefly-monorepo` is the directory you
+run Red from; `./setup.sh status` reports what is there, `./setup.sh help` lists the options.
+
+## 2. Create and start a Red instance
+
+```
+cd ../dronefly-monorepo
+uv run redbot-setup
+uv run redbot <Instance>
+```
+
+`redbot-setup` is Red's usual wizard (instance name, data path, token, owner) - see
+https://red-discordbot.readthedocs.io/en/latest/setup.html. `uv run` uses the monorepo
+virtualenv, so the instance runs on our Red fork with the `dronefly-*` libraries available.
+
+## 3. Load the cog
+
+In Discord, as the bot owner:
+
+```
+[p]addpath /path/to/dronefly
+[p]load inatcog
+```
+
+`[p]addpath` takes the directory that holds the cog folders (`inatcog/`, `ebirdcog/`), which
+in the layout above is the `dronefly` checkout itself. It is remembered across restarts,
+and `[p]paths` lists it. Load `ebirdcog` too if you want it:
+
+```
+[p]load ebirdcog
+```
+
+`inatcog` works without the two optional privileged intents. Enable **Guild Members** and
+**Message Content** in the Discord developer portal if you want membership status in user
+lists and the `autoobs` / `dot_taxon` listeners.
+
+Taxon name autocompletion needs its database built once, from the same virtualenv:
+
+```
+uv run --directory ../dronefly-monorepo dronefly-miner build
+```
+
+See https://github.com/dronefly-garden/dronefly-miner.
+
+## Updating
+
+From the `dronefly` checkout:
+
+```
+./setup.sh update      # fast-forwards every checkout, re-syncs the virtualenv
+./setup.sh status      # branches, HEADs, local changes, venv versions
+```
+
+Then `[p]reload inatcog` in Discord (or restart the bot) to pick up the new code.
+
+## Notes
+
+- **`[p]addpath` only works inside this virtualenv.** Adding the checkout to a separate Red
+  install will not import: the `dronefly-*` libraries are not on PyPI yet, and the 0.7 code
+  needs the dependency pins our Red fork carries.
+- This is the 0.7 development line, which is alpha and can break between commits.
+- Keep the checkout outside the instance's data directory - `[p]addpath` refuses a path
+  inside it.
 
 # Installing Dronefly cogs
 
@@ -24,6 +115,9 @@ cog requires the security fixes in `filelock` 4.x). Restoring Downloader
 installs is planned for Red's 3.6 release, whose updated pins (aiohttp 3.14,
 filelock 4.x) are the ones this cog needs, together with publishing the 0.7
 libraries. `ebirdcog` has no such problem and installs normally.
+
+To run the 0.7 code today, run it from a checkout instead - see
+[Running from a checkout](#running-from-a-checkout).
 
 ## Prerequisites
 

@@ -23,6 +23,10 @@ The last revision that still installs is the `legacy-0.6` branch: see
 That is 0.6-era code, superseded by the 0.7 rewrite - we do not run it and do
 not support it. `ebirdcog` is unaffected and installs normally.
 
+To run the 0.7 code itself without the Downloader, run it from a checkout - the
+way the Dronefly bots do: see
+[Running from a checkout](INSTALL.md#running-from-a-checkout).
+
 ## Documentation
 
 - [Dronefly Bot Wiki](https://github.com/dronefly-garden/dronefly/wiki)
