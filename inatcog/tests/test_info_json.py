@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import tomllib
 
 from redbot.core._downloader.info_schemas import ensure_privileged_intents
 
@@ -39,3 +40,20 @@ def test_end_user_data_statement_covers_the_declared_intents() -> None:
     assert statement.strip()
     for name in ("Guild Members", "Message Content"):
         assert name in statement
+
+
+def test_requirements_mirror_the_bot_pyproject() -> None:
+    """Every pinned requirement here is the one the bot's pyproject declares.
+
+    Red installs a cog's requirements from info.json, so a pin updated only in
+    pyproject.toml never reaches users (and a stale floor here silently holds an
+    old version). ebirdcog declares its own requirements in ebirdcog/info.json.
+    """
+    project = tomllib.loads(
+        (INFO.parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    )
+    bot_deps = set(project["project"]["dependencies"])
+
+    requirements = _info()["requirements"]
+    assert requirements
+    assert [req for req in requirements if req not in bot_deps] == []

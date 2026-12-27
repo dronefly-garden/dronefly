@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import subprocess  # nosec B404
 from pathlib import Path
@@ -13,6 +14,11 @@ import tomlkit
 SCRIPT_DIR = Path(__file__).resolve().parent
 DRONEFLY_DIR = SCRIPT_DIR.parent
 MONOREPO_ROOT = (DRONEFLY_DIR / "../dronefly-monorepo").resolve()
+
+# INatCog's install requirements, which Red reads from info.json. Red installs a
+# cog's requirements from there, so a pin updated only in pyproject.toml is
+# ignored by actual users: BASE_DEPS["dronefly"] is the authority for both.
+INATCOG_INFO = DRONEFLY_DIR / "inatcog" / "info.json"
 
 CONVERT_REPO_URL = "https://github.com/pyinat/pyinaturalist-convert.git"
 PYINAT_UPSTREAM_URL = "https://github.com/pyinat/pyinaturalist.git"
@@ -75,6 +81,11 @@ BASE_DEPS: dict[str, list[str]] = {
         "xmltodict>=1.0.4",
     ],
 }
+
+# Dependencies the bot package lists for ebirdcog alone. INatCog's info.json
+# mirrors the rest of BASE_DEPS["dronefly"], because Red reads a cog's install
+# requirements from info.json; ebirdcog declares its own in ebirdcog/info.json.
+EBIRDCOG_ONLY_DEPS = ("ebird-api",)
 
 EXTERNAL_SNAPSHOT_MEMBERS = ("pyinaturalist", "pyinaturalist-convert")
 
@@ -243,6 +254,29 @@ def update_member_pyproject(
     print(f"[updated] {pyproject_path} (branch={branch}, rev={head_sha[:8]})")
 
 
+def update_inatcog_info(info_path: Path, bot_deps: list[str]) -> None:
+    """Mirror the bot's dependency specs into INatCog's info.json requirements.
+
+    Red installs a cog's requirements from info.json, so a pin updated only in
+    pyproject.toml is ignored by actual users - the two have to stay in step.
+    The file's formatting (sorted keys, ``" : "`` separators) is reproduced so
+    a run only changes the requirements themselves.
+    """
+    if not info_path.exists():
+        print(f"[skip] {info_path} does not exist")
+        return
+
+    info = json.loads(info_path.read_text(encoding="utf-8"))
+    info["requirements"] = [
+        dep for dep in bot_deps if not dep.startswith(EBIRDCOG_ONLY_DEPS)
+    ]
+    info_path.write_text(
+        json.dumps(info, indent=2, separators=(",", " : "), ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    print(f"[updated] {info_path} (requirements)")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -284,6 +318,8 @@ def main() -> None:
             convert_sha=convert_sha,
             use_workspace_sources=not args.pin_snapshots,
         )
+
+    update_inatcog_info(INATCOG_INFO, BASE_DEPS["dronefly"])
 
     if not args.no_lock and MONOREPO_ROOT.exists():
         uv_exe = resolve_executable("uv")
