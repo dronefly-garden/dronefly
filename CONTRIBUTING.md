@@ -103,8 +103,9 @@ When a change spans multiple repositories:
   pyinaturalist clients (`cog.inat_client`, `ctx.inat_client`) hold no project cache.
 - Cog tests live in `inatcog/tests`; run `uv run pytest` from this repository.
 - All text files are LF (see *Line endings* above); check with `git ls-files --eol <path>`.
-- Internal planning notes (`core-writable-workspace.md`, `workspace-toml-schema.md`) live in the
-  `dronefly-monorepo` checkout used for development.
+- Docs live with the thing they describe: design notes (`core-writable-workspace.md`,
+  `workspace-toml-schema.md`) in `dronefly-core/docs/`, operations notes and runbooks in
+  `dronefly-bots/docs/`, and the cross-repo backlog in `dronefly-monorepo/docs/backlog.md`.
 
 ## Donations
 
