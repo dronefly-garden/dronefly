@@ -8,14 +8,14 @@ from redbot.core import checks, commands
 from dronefly.core.formatters.constants import WWW_BASE_URL
 from dronefly.discord.embeds import make_embed
 
-from ..checks import can_manage_places
+from ..checks import _can_manage, can_manage_places
 from ..common import grouper
 from ..embeds.common import apologize
 from ..embeds.inat import INatEmbeds
 from ..interfaces import MixinMeta
 from ..menus.generic import EmbedListMenu, EmbedListSource
 from ..places import RESERVED_PLACES
-from ..utils import get_home_server, get_hub_server, has_valid_user_config
+from ..utils import get_home_server, get_hub_server
 
 logger = logging.getLogger("red.dronefly." + __name__)
 
@@ -52,9 +52,7 @@ class CommandsPlace(INatEmbeds, MixinMeta):
                     abbrevs = ", ".join(sorted(place_abbrevs))
                 else:
                     abbrevs = "*none*"
-                    can_add_places = await has_valid_user_config(
-                        self, ctx.author, anywhere=False
-                    )
+                    can_add_places = await _can_manage(ctx, "places", dm_allowed=False)
                     if can_add_places:
                         embed.set_footer(
                             text=f"Add an abbreviation with {ctx.clean_prefix}place add"

@@ -10,14 +10,14 @@ from inatcog.menus.generic import EmbedListMenu, EmbedListSource
 from redbot.core import checks, commands
 from redbot.core.commands import BadArgument
 
-from ..checks import can_manage_projects
+from ..checks import _can_manage, can_manage_projects
 from ..common import grouper
 from ..converters.base import MemberConverter
 from ..embeds.common import apologize
 from ..embeds.inat import INatEmbeds
 from ..interfaces import MixinMeta
 from ..places import RESERVED_PLACES
-from ..utils import get_home_server, get_hub_server, has_valid_user_config
+from ..utils import get_home_server, get_hub_server
 
 logger = logging.getLogger("red.dronefly." + __name__)
 
@@ -64,8 +64,8 @@ class CommandsProject(INatEmbeds, MixinMeta):
                     abbrevs = ", ".join(proj_abbrevs)
                 else:
                     abbrevs = "*none*"
-                    can_add_projects = await has_valid_user_config(
-                        self, ctx.author, anywhere=False
+                    can_add_projects = await _can_manage(
+                        ctx, "projects", dm_allowed=False
                     )
                     if can_add_projects:
                         embed.set_footer(

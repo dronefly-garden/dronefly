@@ -13,6 +13,7 @@ import inflect
 from redbot.core import commands, Config, data_manager
 from redbot.core.utils.antispam import AntiSpam
 
+from dronefly.core.permissions import ROLE_SETTINGS
 from dronefly.miner import DB_PATH
 
 from .api import INatAPI
@@ -161,9 +162,7 @@ class INatCog(
             beta_role=None,
             inactive_role=None,
             listen=True,
-            manage_places_role=None,
-            manage_projects_role=None,
-            manage_users_role=None,
+            **{name: None for name in ROLE_SETTINGS.values()},
             user_projects={},  # deprecated (schema <=2); superseded by event_projects
             event_projects={},
             places={},

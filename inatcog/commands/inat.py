@@ -667,6 +667,8 @@ class CommandsInat(INatEmbeds, MixinMeta):
     ):
         """Set server manage places role.
 
+        When unset, users known in this server may manage places.
+
         To unset the manage places role: `[p]inat set manage_places_role none`
         """
         value = await self._set_role(ctx, "manage_places_role", manage_places_role)
@@ -680,6 +682,8 @@ class CommandsInat(INatEmbeds, MixinMeta):
         self, ctx, manage_projects_role: Optional[Union[discord.Role, str]]
     ):
         """Set server manage projects role.
+
+        When unset, users known in this server may manage projects.
 
         To unset the manage projects role: `[p]inat set manage_projects_role none`
         """
@@ -697,6 +701,8 @@ class CommandsInat(INatEmbeds, MixinMeta):
     ):
         """Set server manage users role.
 
+        When unset, only server/bot admins may manage users.
+
         To unset the manage users role: `[p]inat set manage_users_role none`
         """
         value = await self._set_role(ctx, "manage_users_role", manage_users_role)
@@ -711,7 +717,7 @@ class CommandsInat(INatEmbeds, MixinMeta):
 
         Grant users with the role early access to unreleased features.
 
-        To unset the manage users role: `[p]inat set manage_users_role none`
+        To unset the beta role: `[p]inat set beta_role none`
         """
         value = await self._set_role(ctx, "beta_role", beta_role)
         if value:
