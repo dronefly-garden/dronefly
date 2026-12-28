@@ -1,8 +1,8 @@
 [project]
 name = "dronefly"
-version = "0.7.0.dev2"
+version = "0.7.0.dev3"
 description = "Chat platform software for naturalist-related sites"
-authors = [{ name = "Ben Armstrong", email = "synrg@debian.org" }]
+authors = [{ name = "Dronefly Project team" }]
 requires-python = ">=3.11.5,<3.15"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
@@ -15,8 +15,8 @@ classifiers = [
 ]
 dependencies = [
     "Red-DiscordBot>=3.5.26,<4",
-    "dronefly-discord==0.7.0.dev2",
-    "dronefly-miner>=0.7.0.dev2",
+    "dronefly-discord==0.7.0.dev3",
+    "dronefly-miner>=0.7.0.dev3",
     "ebird-api>=3.0.6,<4",
     # Above Red's pin (==3.16.1) deliberately: 3.16.1 carries CVEs fixed in 4.3.0.
     # Recorded as a divergence in dronefly-monorepo/deps-allowlist.toml.

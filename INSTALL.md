@@ -3,7 +3,7 @@
 **Dronefly** bot is based on [Red Discord
 Bot](https://github.com/Cog-Creators/Red-DiscordBot). Its iNaturalist and
 eBird commands are provided from two cogs, `inatcog` and `ebirdcog`
-respectively.
+respectively, by the Dronefly Project team.
 
 While some developers and some users may have an interest in running their
 own Dronefly instance, most will find it simplest to just use Dronefly
@@ -24,8 +24,7 @@ Otherwise, if you do want to run your own bot, there are two ways to run the cog
 The cog is loaded from the `dronefly` checkout by path (`[p]addpath`), so it needs the
 virtualenv that `setup.sh` in this repository builds: that is the one that has Red from
 our fork and the `dronefly-core`, `dronefly-discord` and `dronefly-miner` libraries
-installed editable from the sibling checkouts. Those are the versions the 0.7 code needs,
-and they are not on PyPI yet.
+installed editable from the sibling checkouts. Those are the versions the 0.7 code needs.
 
 **Prerequisites:** `git` and [`uv`](https://docs.astral.sh/uv) (Python 3.11 comes from uv),
 plus a Discord bot application and token as for any Red bot.
@@ -128,8 +127,8 @@ back; `[p]shutdown` (exit 0) stops it for good. Three ways to have that handled:
 ## Notes
 
 - **`[p]addpath` only works inside this virtualenv.** Adding the checkout to a separate Red
-  install will not import: the `dronefly-*` libraries are not on PyPI yet, and the 0.7 code
-  needs the dependency pins our Red fork carries.
+  install will not import: the 0.7 code needs the dependency pins our Red fork carries
+  (Red 3.5.26's `filelock==3.16.1` conflicts with the `filelock>=4.3.2` security floor).
 - This is the 0.7 development line, which is alpha and can break between commits.
 - Keep the checkout outside the instance's data directory - `[p]addpath` refuses a path
   inside it.
@@ -138,13 +137,13 @@ back; `[p]shutdown` (exit 0) stops it for good. Three ways to have that handled:
 
 **Caveat: Dronefly is in alpha stage of development and may break from one release to the next. At particular times in the development cycle, the cog may be uninstallable from the cog repo or contain regressions. Reach out to us on the [Support and Development Discord](README.md#support-and-development) if you need assistance.**
 
-**`inatcog` is uninstallable at present.** The 0.7 development code needs library
-versions that are not published yet, and its dependency floors conflict with the
-pins Red itself carries (Red 3.5.25 and later pin `filelock==3.16.1`, while this
-cog requires the security fixes in `filelock` 4.x). Restoring Downloader
-installs is planned for Red's 3.6 release, whose updated pins (aiohttp 3.14,
-filelock 4.x) are the ones this cog needs, together with publishing the 0.7
-libraries. `ebirdcog` has no such problem and installs normally.
+**`inatcog` is uninstallable at present.** The 0.7 libraries are published to
+PyPI (pre-releases), but the cog's dependency floors conflict with the pins Red
+itself carries: Red 3.5.25 and later pin `filelock==3.16.1`, while this cog
+requires the security fixes in `filelock` 4.x. Restoring Downloader installs is
+planned for Red's 3.6 release, whose updated pins (aiohttp 3.14, filelock 4.x)
+are the ones this cog needs. `ebirdcog` has no such problem and installs
+normally.
 
 To run the 0.7 code today, run it from a checkout instead - see
 [Running from a checkout](#running-from-a-checkout).
@@ -161,8 +160,8 @@ To run the 0.7 code today, run it from a checkout instead - see
 ## inatcog
 
 The Downloader installs `inatcog` from the repository's default branch, whose
-requirements pin library versions that are not on PyPI, so `[p]cog install`
-fails with `No matching distribution found`. Until the 0.7 line is installable
+`filelock` floor conflicts with Red 3.5.25+ (`filelock==3.16.1`), so
+`[p]cog install` cannot resolve against PyPI. Until the 0.7 line is installable
 again, install the last revision that still is.
 
 ### Installing from the legacy-0.6 branch

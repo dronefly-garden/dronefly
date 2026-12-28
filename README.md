@@ -6,17 +6,29 @@
 
 Dronefly is a bot for naturalists that gives users access to
 [iNaturalist](https://www.inaturalist.org) on [Discord](https://discord.com)
-chat.
+chat. It is developed and maintained by the Dronefly Project team.
+
+The Dronefly Discord bot is the first thing we've built — and still our main
+application. The framework we're building out of its components is what will let
+us build the rest: other chat platforms, chat-style interfaces, and biodiversity
+platforms.
+
+## The Dronefly Project
+
+The Dronefly Project's code lives in the
+[dronefly-garden](https://github.com/dronefly-garden) organization on GitHub. The
+`dronefly` organization name was already taken, so the repositories are published
+under `dronefly-garden`, while the project itself is the Dronefly Project and its
+maintainers are the Dronefly Project team.
 
 ## Installing inatcog
 
 **`inatcog` cannot be installed with Red's Downloader (`[p]cog install`) at
-present.** The 0.7 development code needs library versions that are not
-published yet, and its dependency floors conflict with the pins Red itself
-carries (Red 3.5.25 and later pin `filelock==3.16.1`, while this cog requires
-the security fixes in `filelock` 4.x). Restoring Downloader installs is planned
-for Red's 3.6 release, whose updated pins (aiohttp 3.14, filelock 4.x) are the
-ones this cog needs, together with publishing the 0.7 libraries.
+present.** The 0.7 libraries are published to PyPI as pre-releases, but the
+cog's dependency floors conflict with the pins Red itself carries: Red 3.5.25
+and later pin `filelock==3.16.1`, while this cog requires the security fixes in
+`filelock` 4.x. Restoring Downloader installs is planned for Red's 3.6 release,
+whose updated pins (aiohttp 3.14, filelock 4.x) are the ones this cog needs.
 
 The last revision that still installs is the `legacy-0.6` branch: see
 [Installing from the legacy-0.6 branch](INSTALL.md#installing-from-the-legacy-06-branch).
@@ -36,7 +48,7 @@ way the Dronefly bots do: see
 - [Dronefly Self-hosted Installation](https://github.com/dronefly-garden/dronefly/blob/main/INSTALL.md)
 - [Contributing and workspace setup](https://github.com/dronefly-garden/dronefly/blob/main/CONTRIBUTING.md)
 
-## Support and Develpoment
+## Support and Development
 
 Join the Dronefly support Discord server with this invite
 https://discord.gg/pUbZFDbDdD if:

@@ -1,7 +1,11 @@
 # Dronefly contributors
 
+Dronefly is developed and maintained by the Dronefly Project team. The project's
+repositories live in the [dronefly-garden](https://github.com/dronefly-garden)
+organization on GitHub. These are the people who have contributed to it:
+
 - **[Ben Armstrong](https://github.com/synrg)**
-    - Author and maintainer.
+    - Project founder and lead maintainer.
     - Most features & development.
     
 - **[Ethan Ward](https://github.com/ethankward)**

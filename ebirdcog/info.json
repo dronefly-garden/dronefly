@@ -1,5 +1,5 @@
 {
-  "author" : ["SyntheticBee"],
+  "author" : ["Dronefly Project team"],
   "install_msg": "Flap, flap.",
   "name" : "eBirdCog",
   "short" : "Commands using the eBird API 2.0.",

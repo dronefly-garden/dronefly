@@ -1,10 +1,20 @@
 # How to Contribute to Dronefly
 
-Contributions to Dronefly are welcome. Please [join the Dronefly support Discord server](https://discord.gg/pUbZFDbDdD) and introduce yourself.
+Dronefly is maintained by the Dronefly Project team. Contributions are welcome. Please
+[join the Dronefly support Discord server](https://discord.gg/pUbZFDbDdD) and introduce
+yourself.
 
-`dronefly` is the primary repository for the Dronefly project. Over time, platform-agnostic
-domain logic and specialized layers are extracted into dedicated repositories under the
-`dronefly-garden` organization:
+`dronefly` is the primary repository for the Dronefly Project. The project's repositories
+live in the [`dronefly-garden`](https://github.com/dronefly-garden) organization on GitHub:
+the `dronefly` organization name was already taken, so the code is published under
+`dronefly-garden` while the project itself is the Dronefly Project.
+
+The Dronefly Discord bot is the first thing we've built — and still our main application.
+The framework we're building out of its components is what will let us build the rest:
+other chat platforms, chat-style interfaces, and biodiversity platforms.
+
+Over time, platform-agnostic domain logic and specialized layers are extracted into
+dedicated repositories:
 
 - **`dronefly`** — Main repository and Red-DiscordBot cog implementation.
 - **`dronefly-core`** — Platform-agnostic domain models, iNaturalist services, and persistence.
@@ -42,7 +52,7 @@ missing, runs `uv sync --locked`, installs the pre-commit hooks, and writes per-
 VS Code settings where there are none. It never regenerates or overwrites a checkout that
 already exists.
 
-To work in a monorepo that already exists - the developer's, say - point the script at
+To work in a monorepo that already exists - the maintainers', say - point the script at
 that root: `./setup.sh init --monorepo ~/work/dronefly-monorepo`. `--no-hooks` and
 `--no-vscode` skip the two optional steps, and `--dry-run` prints the plan and changes
 nothing.

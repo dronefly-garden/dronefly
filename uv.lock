@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11.5, <3.15"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -932,8 +932,9 @@ wheels = [
 
 [[package]]
 name = "dronefly"
-version = "0.7.0.dev2"
+version = "0.7.0.dev3"
 source = { virtual = "." }
+default-groups = "all"
 dependencies = [
     { name = "aiohttp-retry" },
     { name = "aiolimiter" },
@@ -981,7 +982,7 @@ dev = [
 
 [[package]]
 name = "dronefly-core"
-version = "0.7.0.dev2"
+version = "0.7.0.dev3"
 source = { editable = "../dronefly-core" }
 dependencies = [
     { name = "attrs" },
@@ -1024,7 +1025,7 @@ dev = [
 
 [[package]]
 name = "dronefly-discord"
-version = "0.7.0.dev2"
+version = "0.7.0.dev3"
 source = { editable = "../dronefly-discord" }
 dependencies = [
     { name = "discord-py" },
@@ -1055,7 +1056,7 @@ dev = [
 
 [[package]]
 name = "dronefly-miner"
-version = "0.7.0.dev2"
+version = "0.7.0.dev3"
 source = { editable = "../dronefly-miner" }
 dependencies = [
     { name = "alembic" },

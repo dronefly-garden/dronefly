@@ -1,6 +1,6 @@
 # Privacy Policy for Dronefly Discord Bot
 
-This Privacy Policy governs the collection, use, and sharing of personal information by Dronefly, a Discord bot developed by the [Dronefly Project](https://github.com/dronefly-garden). By using Dronefly, you agree to the terms of this Privacy Policy.
+This Privacy Policy governs the collection, use, and sharing of personal information by Dronefly, a Discord bot developed and maintained by the [Dronefly Project team](https://github.com/dronefly-garden). By using Dronefly, you agree to the terms of this Privacy Policy.
 
 ## Information We Collect
 
@@ -34,7 +34,7 @@ We may update this Privacy Policy from time to time, and we will post the update
 
 ## Contact Us
 
-If you have any questions or concerns about this Privacy Policy, please contact the policy author and Dronefly maintainer/operator Ben Armstrong <synrg@debian.org>.
+If you have any questions or concerns about this Privacy Policy, please contact the Dronefly Project team at <synrg@debian.org>.
 
 ## Effective Date
 

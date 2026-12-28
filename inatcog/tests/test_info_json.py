@@ -57,3 +57,14 @@ def test_requirements_mirror_the_bot_pyproject() -> None:
     requirements = _info()["requirements"]
     assert requirements
     assert [req for req in requirements if req not in bot_deps] == []
+
+
+def test_metadata_names_the_project_team() -> None:
+    """The cog and repo listings credit the Dronefly Project team, not a person."""
+    team = ["Dronefly Project team"]
+    repo = INFO.parents[1]
+    for path in (INFO, repo / "ebirdcog" / "info.json", repo / "info.json"):
+        assert json.loads(path.read_text(encoding="utf-8"))["author"] == team
+
+    project = tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))
+    assert project["project"]["authors"] == [{"name": "Dronefly Project team"}]
