@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess  # nosec B404
 from pathlib import Path
@@ -34,9 +35,9 @@ INTERNAL_PACKAGES = (
 
 PACKAGE_FILES: dict[str, Path] = {
     "dronefly": DRONEFLY_DIR / "pyproject.toml",
-    "dronefly-discord": MONOREPO_ROOT / "dronefly-discord/pyproject.toml",
-    "dronefly-core": MONOREPO_ROOT / "dronefly-core/pyproject.toml",
-    "dronefly-miner": MONOREPO_ROOT / "dronefly-miner/pyproject.toml",
+    "dronefly-discord": DRONEFLY_DIR.parent / "dronefly-discord" / "pyproject.toml",
+    "dronefly-core": DRONEFLY_DIR.parent / "dronefly-core" / "pyproject.toml",
+    "dronefly-miner": DRONEFLY_DIR.parent / "dronefly-miner" / "pyproject.toml",
 }
 
 BASE_DEPS: dict[str, list[str]] = {
@@ -55,14 +56,17 @@ BASE_DEPS: dict[str, list[str]] = {
         "discord-py>=2.3.1",
         "pyinaturalist>=1.0.0.dev3",
         "dronefly-core==0.7.0.dev1",
+        "requests>=2.34.2",
     ],
     "dronefly-core": [
-        "pyinaturalist",
+        "pyinaturalist>=1.0.0.dev3",
         "requests>=2.34.2",
+        "attrs>=26.1.0,<27",
         "dateparser>=1.1.1,<2",
         "filelock>=4.3.2,<5",
         "inflect>=5.3.0,<6",
         "html2markdown>=0.1.7,<0.2",
+        "platformdirs>=4.14.10,<5",
         "rich>=13.4",
         "soupsieve>=4.1.3",
         "tomlkit>=0.15.3",
@@ -76,9 +80,11 @@ BASE_DEPS: dict[str, list[str]] = {
         "polars>=1.44.2",
         "pyarrow>=25.0.1",
         "pyinaturalist>=1.0.0.dev3",
-        "pyinaturalist-convert",
+        "pyinaturalist-convert>=0.10.0.dev0",
         "sqlalchemy>=2.0.52",
         "xmltodict>=1.0.4",
+        "platformdirs>=4.14.10,<5",
+        "rich>=13.4",
     ],
 }
 
@@ -88,6 +94,21 @@ BASE_DEPS: dict[str, list[str]] = {
 EBIRDCOG_ONLY_DEPS = ("ebird-api",)
 
 EXTERNAL_SNAPSHOT_MEMBERS = ("pyinaturalist", "pyinaturalist-convert")
+
+# Upstream snapshots (--git-snapshots): the dev-only form of the two prerelease
+# dependencies, which resolves whatever upstream main carries today. Never use it
+# for a version we publish: a git+ URL is not reproducible and cannot be resolved
+# from an index, so a released pyproject keeps the version specifier instead.
+GIT_URL_DEPS: dict[str, dict[str, str]] = {
+    "dronefly-core": {
+        "pyinaturalist": f"pyinaturalist @ git+{PYINAT_UPSTREAM_URL}@main",
+    },
+}
+
+
+def package_name(spec: str) -> str:
+    """Return the requirement's distribution name, stripped of its specifier."""
+    return re.split(r"[<>=!~ ;\[]", spec, maxsplit=1)[0].strip()
 
 
 def resolve_executable(name: str) -> str:
@@ -189,6 +210,14 @@ def update_root_workspace_sources(
 
         sources_tbl = uv_tbl.get("sources")
         if isinstance(sources_tbl, dict):
+            # The monorepo pins its siblings by path (members is intentionally empty),
+            # so its sources table is hand-maintained - the rewrite below would replace
+            # those paths with `workspace = true` and drop entries it does not know
+            # (the pinned pyinaturalist git rev). Leave such a table alone.
+            if any(isinstance(v, dict) and "path" in v for v in sources_tbl.values()):
+                print(f"[skip] {root_pyproject} (hand-maintained path sources)")
+                return
+
             for ext_pkg in EXTERNAL_SNAPSHOT_MEMBERS:
                 if ext_pkg in sources_tbl:
                     del sources_tbl[ext_pkg]
@@ -210,6 +239,7 @@ def update_member_pyproject(
     head_sha: str,
     convert_sha: str,
     use_workspace_sources: bool,
+    git_snapshots: bool = False,
 ) -> None:
     if not pyproject_path.exists():
         print(f"[skip] {pyproject_path} does not exist")
@@ -219,24 +249,13 @@ def update_member_pyproject(
     project = doc.setdefault("project", tomlkit.table())
 
     deps = list(BASE_DEPS[pkg_name])
-    if pkg_name == "dronefly-core":
-        deps = [
-            (
-                f"pyinaturalist @ git+{PYINAT_UPSTREAM_URL}@main"
-                if d == "pyinaturalist"
-                else d
-            )
-            for d in deps
-        ]
-    elif pkg_name == "dronefly-miner":
-        deps = [
-            (
+    if git_snapshots:
+        git_urls = dict(GIT_URL_DEPS.get(pkg_name, {}))
+        if pkg_name == "dronefly-miner":
+            git_urls["pyinaturalist-convert"] = (
                 f"pyinaturalist-convert @ git+{CONVERT_REPO_URL}@{convert_sha}"
-                if d == "pyinaturalist-convert"
-                else d
             )
-            for d in deps
-        ]
+        deps = [git_urls.get(package_name(d), d) for d in deps]
 
     set_multiline_deps(project, deps)
 
@@ -290,6 +309,16 @@ def main() -> None:
         help="Remove internal workspace=true source overrides for snapshot lock/build mode.",
     )
     parser.add_argument(
+        "--git-snapshots",
+        action="store_true",
+        help=(
+            "Rewrite the upstream prerelease dependencies as git+ URLs against "
+            "upstream main. For local development only: never publish a pyproject "
+            "in this form (a git+ URL is not reproducible and cannot resolve from "
+            "an index). The default keeps the published version specifiers."
+        ),
+    )
+    parser.add_argument(
         "--no-lock",
         action="store_true",
         help="Skip running `uv lock` after updating pyproject.toml files.",
@@ -297,12 +326,17 @@ def main() -> None:
     args = parser.parse_args()
 
     branch, head_sha = get_git_state(DRONEFLY_DIR, args.branch)
-    convert_sha = latest_remote_sha(CONVERT_REPO_URL, "refs/heads/main")
+    convert_sha = (
+        latest_remote_sha(CONVERT_REPO_URL, "refs/heads/main")
+        if args.git_snapshots
+        else ""
+    )
 
     print(f"Dronefly dir:  {DRONEFLY_DIR}")
     print(f"Monorepo root: {MONOREPO_ROOT}")
     print(f"Branch:        {branch} (rev={head_sha[:8]})")
-    print(f"Latest upstream pyinaturalist-convert main SHA: {convert_sha}")
+    if args.git_snapshots:
+        print(f"Latest upstream pyinaturalist-convert main SHA: {convert_sha}")
 
     update_root_workspace_sources(
         root_pyproject=MONOREPO_ROOT / "pyproject.toml",
@@ -317,6 +351,7 @@ def main() -> None:
             head_sha=head_sha,
             convert_sha=convert_sha,
             use_workspace_sources=not args.pin_snapshots,
+            git_snapshots=args.git_snapshots,
         )
 
     update_inatcog_info(INATCOG_INFO, BASE_DEPS["dronefly"])
