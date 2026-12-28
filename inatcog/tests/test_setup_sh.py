@@ -83,6 +83,7 @@ def test_help_lists_the_commands_and_options() -> None:
         "check",
         "run",
         "cli",
+        "miner",
         "shell",
         "--monorepo",
         "--from",
@@ -282,6 +283,20 @@ def test_cli_without_arguments_starts_the_interactive_prompt(
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == f"+ uv run --project {monorepo} dronefly"
+
+
+def test_miner_runs_the_dronefly_miner_command_with_its_arguments(
+    tmp_path: Path,
+) -> None:
+    monorepo = _fake_workspace(tmp_path)
+    env, log = _recording_uv(tmp_path)
+
+    result = _run("--monorepo", str(monorepo), "miner", "build", env=env)
+
+    assert result.returncode == 0, result.stderr
+    assert [args for _, args in _calls(log)] == [
+        f"run --project {monorepo} dronefly-miner build"
+    ]
 
 
 def test_shell_requires_the_shared_virtualenv(tmp_path: Path) -> None:

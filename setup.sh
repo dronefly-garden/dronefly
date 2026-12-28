@@ -48,6 +48,10 @@ Commands:
             CLI untouched (put setup.sh options before it). The CLI's own config and
             database paths are absolute, so relative file arguments resolve against the
             directory you run this from.
+  miner     Run the Dronefly miner (`dronefly-miner`) from the shared virtualenv:
+            `miner [ARGS...]`, e.g. `miner --help` or `miner build`. Everything after
+            `miner` goes to it untouched (put setup.sh options before it). Its files live
+            under `~/.local/share/dronefly-miner`, so it works from any directory.
   shell     Start a shell in which plain `uv run ...` uses the shared virtualenv from any
             checkout (VIRTUAL_ENV set, UV_NO_PROJECT=1): `cd ../dronefly-core && uv run
             pytest` needs no switches and creates no per-repo .venv. Sync dependencies
@@ -123,7 +127,7 @@ while [ $# -gt 0 ]; do
         continue
     fi
     case "$1" in
-        init|update|status|sync|test|lint|check|run|cli|shell)
+        init|update|status|sync|test|lint|check|run|cli|miner|shell)
             if [ -n "$COMMAND" ]; then
                 case "$COMMAND" in
                     # `test cli` / `lint cli` name the dronefly-cli checkout, not a
@@ -134,10 +138,10 @@ while [ $# -gt 0 ]; do
             fi
             COMMAND="$1"
             case "$COMMAND" in
-                # Everything after `run REPO` / `cli` is passed through untouched: `run core
-                # pytest -q` and `cli --markdown taxon ...` must not have their options
-                # consumed here.
-                run|cli) PASSTHROUGH=1 ;;
+                # Everything after `run REPO` / `cli` / `miner` is passed through untouched:
+                # `run core pytest -q` and `cli --markdown taxon ...` must not have their
+                # options consumed here.
+                run|cli|miner) PASSTHROUGH=1 ;;
             esac
             ;;
         help|-h|--help) usage; exit 0 ;;
@@ -379,6 +383,7 @@ cmd_init() {
     say "  tests    $PROG test"
     say "  check    $PROG check"
     say "  cli      $PROG cli"
+    say "  miner    $PROG miner build"
     say "  shell    $PROG shell"
     say "  status   $PROG status"
     say "  update   $PROG update"
@@ -692,22 +697,29 @@ cmd_run() {
     ( cd "$dir" && uv run --project "$MONOREPO_DIR" "${cmd[@]}" )
 }
 
-cmd_cli() {
+# Run one of the workspace's console scripts (dronefly, dronefly-miner) from the shared
+# virtualenv, with its arguments passed through untouched.
+run_console() {
+    local exe="$1"
     have uv || die "uv is not installed"
     [ -f "$MONOREPO_DIR/pyproject.toml" ] || die "no monorepo at $MONOREPO_DIR - run '$PROG init', or pass --monorepo DIR"
     if [ "${#POSITIONAL[@]}" -gt 0 ]; then
         if [ "$DRY_RUN" -eq 1 ]; then
-            say "+ uv run --project $MONOREPO_DIR dronefly ${POSITIONAL[*]}"
+            say "+ uv run --project $MONOREPO_DIR $exe ${POSITIONAL[*]}"
             return 0
         fi
-        exec uv run --project "$MONOREPO_DIR" dronefly "${POSITIONAL[@]}"
+        exec uv run --project "$MONOREPO_DIR" "$exe" "${POSITIONAL[@]}"
     fi
     if [ "$DRY_RUN" -eq 1 ]; then
-        say "+ uv run --project $MONOREPO_DIR dronefly"
+        say "+ uv run --project $MONOREPO_DIR $exe"
         return 0
     fi
-    exec uv run --project "$MONOREPO_DIR" dronefly
+    exec uv run --project "$MONOREPO_DIR" "$exe"
 }
+
+cmd_cli() { run_console dronefly; }
+
+cmd_miner() { run_console dronefly-miner; }
 
 cmd_shell() {
     local venv shell_bin
@@ -736,6 +748,7 @@ case "$COMMAND" in
     check) cmd_check ;;
     run) cmd_run ;;
     cli) cmd_cli ;;
+    miner) cmd_miner ;;
     shell) cmd_shell ;;
 esac
 

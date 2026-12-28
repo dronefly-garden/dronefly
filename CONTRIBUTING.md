@@ -31,6 +31,7 @@ From a clone of this repository (`dronefly`):
 ./setup.sh check           # uv lock --check in every repo + dependency-health checks
 ./setup.sh lint            # pre-commit run --all-files in the code checkouts
 ./setup.sh cli             # the Dronefly CLI (no arguments: the (=) prompt)
+./setup.sh miner           # the Dronefly miner (e.g. miner build)
 ./setup.sh shell           # a shell where plain `uv run` uses the workspace venv anywhere
 ./setup.sh help            # all options
 ```
@@ -57,7 +58,9 @@ other command inside a checkout with the same virtualenv, e.g.
 
 The Dronefly CLI (`dronefly-cli`) has its own verb: `./setup.sh cli` opens its interactive
 `(=)` prompt, `./setup.sh cli --help` lists its commands, and `init` / `import` / `export`
-take the arguments shown there (`./setup.sh cli import workspace.toml --db ...`).
+take the arguments shown there (`./setup.sh cli import workspace.toml --db ...`). The miner
+works the same way: `./setup.sh miner build` (its database lives under
+`~/.local/share/dronefly-miner`).
 
 If you would rather type plain `uv run` after `cd`-ing into a checkout, start
 `./setup.sh shell`: it activates the shared virtualenv and sets `UV_NO_PROJECT=1`, so

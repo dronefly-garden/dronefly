@@ -76,10 +76,11 @@ and `[p]paths` lists it. Load `ebirdcog` too if you want it:
 **Message Content** in the Discord developer portal if you want membership status in user
 lists and the `autoobs` / `dot_taxon` listeners.
 
-Taxon name autocompletion needs its database built once, from the same virtualenv:
+Taxon name autocompletion needs its database built once, from the same virtualenv (run
+from the `dronefly` checkout):
 
 ```
-uv run --directory ../dronefly-monorepo dronefly-miner build
+./setup.sh miner build
 ```
 
 See https://github.com/dronefly-garden/dronefly-miner.
