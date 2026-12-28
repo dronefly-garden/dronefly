@@ -27,6 +27,10 @@ From a clone of this repository (`dronefly`):
 ./setup.sh                 # or: ./setup.sh init - clone what is missing, sync the venv
 ./setup.sh status          # branches, HEADs, local changes, venv versions
 ./setup.sh update          # fast-forward every checkout, re-sync the venv
+./setup.sh test            # run every test suite (or name repos: test core discord)
+./setup.sh check           # uv lock --check in every repo + dependency-health checks
+./setup.sh lint            # pre-commit run --all-files in the code checkouts
+./setup.sh shell           # a shell where plain `uv run` uses the workspace venv anywhere
 ./setup.sh help            # all options
 ```
 
@@ -42,8 +46,20 @@ that root: `./setup.sh init --monorepo ~/work/dronefly-monorepo`. `--no-hooks` a
 nothing.
 
 `Red-DiscordBot` is our fork (`dronefly-garden/Red-DiscordBot`, branch `dronefly/3.5`), which the
-bot's `pyproject.toml` resolves by path. Tests run per repository:
-`cd dronefly-core && uv run --project ../dronefly-monorepo pytest -q`.
+bot's `pyproject.toml` resolves by path.
+
+Each checkout keeps its own test suite (its own `tests/` package and pytest config), so the
+suites run one repository at a time: `./setup.sh test` does that in the shared virtualenv,
+or name the checkouts (`./setup.sh test core discord`). `./setup.sh run REPO CMD` runs any
+other command inside a checkout with the same virtualenv, e.g.
+`./setup.sh run core pytest -q tests/store_test.py`.
+
+If you would rather type plain `uv run` after `cd`-ing into a checkout, start
+`./setup.sh shell`: it activates the shared virtualenv and sets `UV_NO_PROJECT=1`, so
+`cd ../dronefly-core && uv run pytest` uses that one environment from any directory and
+never creates a per-repo `.venv`. Dependencies are still synced only from the monorepo
+(`./setup.sh update`, or `uv sync` there) - a `uv sync` inside a checkout would make its own
+environment.
 
 ### Dev loop: load, reload or restart
 
@@ -76,7 +92,8 @@ When a change spans multiple repositories:
 - **Code Style & Docstrings:** Format with `black`. Prefer NumPy-style docstrings on public classes, functions, and cross-repo interfaces.
 - **Linting & Security:** Run `flake8`, `pylint`, and `bandit` via `pre-commit` (`.pre-commit-config.yaml`).
 - **Testing:** Pure pytest (`def test_*` functions and fixtures, bare `assert`); `unittest.mock` is fine,
-  `unittest.TestCase` is not. Run the suite of the repo you changed (`uv run pytest` from that repo).
+  `unittest.TestCase` is not. Run the suite of the repo you changed: `./setup.sh test <repo>` from
+  the `dronefly` checkout.
 - **Documentation:** Sphinx / Read the Docs (`dronefly-doc`).
 - **Line endings:** everything is **LF** — in the blob, the index, and the worktree, on every OS.
   `.gitattributes` (`* text=auto eol=lf`), `.editorconfig`, and the `mixed-line-ending --fix=lf`
@@ -101,7 +118,7 @@ When a change spans multiple repositories:
   has no badge.
 - The iNat project record is fetched on demand through `INatAPI` (`cog.api.get_projects`); the
   pyinaturalist clients (`cog.inat_client`, `ctx.inat_client`) hold no project cache.
-- Cog tests live in `inatcog/tests`; run `uv run pytest` from this repository.
+- Cog tests live in `inatcog/tests`; run `./setup.sh test` from this repository.
 - All text files are LF (see *Line endings* above); check with `git ls-files --eol <path>`.
 - Docs live with the thing they describe: design notes (`core-writable-workspace.md`,
   `workspace-toml-schema.md`) in `dronefly-core/docs/`, operations notes and runbooks in

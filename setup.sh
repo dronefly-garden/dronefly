@@ -31,6 +31,21 @@ Commands:
             changes, and the virtualenv's Python and key package versions. Read-only.
   sync      Put this host's checkouts on the refs another host is running, then re-sync
             the virtualenv. For the standby mirroring production.
+  test      Run the test suite of each checkout in the shared virtualenv: all five that
+            have one by default, or the repositories named (core, discord, dronefly, cli,
+            miner; full checkout names work too). Suites stay per repository because each
+            ships its own tests/ package and pytest config.
+  lint      Run `pre-commit run --all-files` in the checkout(s) that carry a hook config,
+            or only those named.
+  check     Verify without changing anything: `uv lock --check` in the monorepo and every
+            member that owns a lock, plus the dependency-health checks (audit, divergence).
+  run       Run a command inside a checkout with the shared virtualenv:
+            `run REPO CMD [ARGS...]`, e.g. `run core pytest -q tests/store_test.py`.
+            Everything after REPO goes to the command untouched.
+  shell     Start a shell in which plain `uv run ...` uses the shared virtualenv from any
+            checkout (VIRTUAL_ENV set, UV_NO_PROJECT=1): `cd ../dronefly-core && uv run
+            pytest` needs no switches and creates no per-repo .venv. Sync dependencies
+            only from the monorepo (`uv sync` here, or `update`).
 
   help      Show this text (also -h, --help).
 
@@ -60,6 +75,8 @@ FROM_HOST=""
 FROM_DIR="/home/redbot"
 MONOREPO_OPT=""
 COMMAND=""
+POSITIONAL=()
+PASSTHROUGH=0
 
 ORG="${DRONEFLY_ORG:-dronefly-garden}"
 MONOREPO_SLUG="${DRONEFLY_MONOREPO_SLUG:-dronefly-garden/dronefly-monorepo}"
@@ -71,6 +88,12 @@ FORK_BRANCH="${DRONEFLY_FORK_BRANCH:-dronefly/3.5}"
 REPOS="dronefly-monorepo dronefly dronefly-core dronefly-discord dronefly-cli dronefly-miner dronefly-doc Red-DiscordBot dronefly-bots"
 # What init clones beside the monorepo (dronefly itself and the monorepo are handled apart).
 SIBLINGS="dronefly-core dronefly-discord dronefly-cli dronefly-miner dronefly-doc dronefly-bots Red-DiscordBot"
+# Defaults for the developer commands. Suites are per checkout (each has its own tests/
+# package and pytest config), and `lint` covers the checkouts that carry a hook config.
+TEST_REPOS="dronefly-core dronefly-discord dronefly dronefly-cli dronefly-miner"
+LINT_REPOS="dronefly dronefly-core dronefly-discord dronefly-cli dronefly-miner dronefly-doc"
+# Checkouts that own a uv.lock (the monorepo root is checked as well).
+LOCK_REPOS="dronefly dronefly-core dronefly-discord dronefly-cli dronefly-miner dronefly-doc"
 
 say() { printf '%s\n' "$*"; }
 warn() { printf '%s: %s\n' "$PROG" "$*" >&2; }
@@ -88,10 +111,22 @@ run() {
 }
 
 while [ $# -gt 0 ]; do
+    if [ "$PASSTHROUGH" -eq 1 ]; then
+        POSITIONAL+=("$1")
+        shift
+        continue
+    fi
     case "$1" in
-        init|update|status|sync)
+        init|update|status|sync|test|lint|check|shell)
             [ -z "$COMMAND" ] || die "two commands given: $COMMAND and $1"
             COMMAND="$1"
+            ;;
+        run)
+            [ -z "$COMMAND" ] || die "two commands given: $COMMAND and $1"
+            COMMAND="run"
+            # Everything after `run REPO` is the command to execute, so stop parsing
+            # options: `run core pytest -q` must pass -q through, not consume it here.
+            PASSTHROUGH=1
             ;;
         help|-h|--help) usage; exit 0 ;;
         --monorepo)
@@ -122,7 +157,15 @@ while [ $# -gt 0 ]; do
         --no-hooks) NO_HOOKS=1 ;;
         --no-vscode) NO_VSCODE=1 ;;
         --dry-run) DRY_RUN=1 ;;
-        *) die "unknown option: $1 (try '$PROG help')" ;;
+        -*)
+            die "unknown option: $1 (try '$PROG help')"
+            ;;
+        *)
+            case "$COMMAND" in
+                test|lint) POSITIONAL+=("$1") ;;
+                *) die "unknown option: $1 (try '$PROG help')" ;;
+            esac
+            ;;
     esac
     shift
 done
@@ -164,6 +207,19 @@ repo_dir() {
 is_checkout() { [ -d "$1/.git" ]; }
 
 is_dirty() { [ -n "$(git -C "$1" status --porcelain 2>/dev/null || true)" ]; }
+
+# Accept either a checkout name (dronefly-core) or its short form (core) on the command
+# line; anything else is passed through so a typo surfaces as "no checkout at ...".
+resolve_repo() {
+    case "$1" in
+        core|discord|cli|miner|doc|bots) printf 'dronefly-%s\n' "$1" ;;
+        *) printf '%s\n' "$1" ;;
+    esac
+}
+
+# The one virtualenv of the workspace. Commands run through it with `uv run --project`,
+# so a checkout's own .venv is never created or used.
+venv_dir() { printf '%s\n' "$MONOREPO_DIR/.venv"; }
 
 sync_env() {
     local dir="$MONOREPO_DIR" args
@@ -308,7 +364,9 @@ cmd_init() {
 
     say ""
     say "Workspace: $WORKSPACE_DIR"
-    say "  tests    cd dronefly-core && uv run --project ../dronefly-monorepo pytest -q"
+    say "  tests    $PROG test"
+    say "  check    $PROG check"
+    say "  shell    $PROG shell"
     say "  status   $PROG status"
     say "  update   $PROG update"
     say "  editor   code $MONOREPO_DIR/dronefly.code-workspace"
@@ -499,10 +557,154 @@ cmd_sync() {
     [ "$failed" -eq 0 ] || exit 1
 }
 
+cmd_test() {
+    have uv || die "uv is not installed"
+    local arg repo dir failed=0
+    local repos=()
+    if [ "${#POSITIONAL[@]}" -eq 0 ]; then
+        for repo in $TEST_REPOS; do repos+=("$repo"); done
+    else
+        for arg in "${POSITIONAL[@]}"; do repos+=("$(resolve_repo "$arg")"); done
+    fi
+    for repo in "${repos[@]}"; do
+        dir="$(repo_dir "$repo")"
+        if ! is_checkout "$dir"; then
+            warn "no checkout for $repo at $dir"
+            failed=1
+            continue
+        fi
+        say "test     : $repo"
+        if [ "$DRY_RUN" -eq 1 ]; then
+            say "+ (cd $dir && uv run --project $MONOREPO_DIR pytest -q)"
+            continue
+        fi
+        if ! ( cd "$dir" && uv run --project "$MONOREPO_DIR" pytest -q ); then
+            warn "FAILED $repo"
+            failed=1
+        fi
+    done
+    [ "$failed" -eq 0 ] || exit 1
+}
+
+cmd_lint() {
+    local arg repo dir failed=0
+    local repos=()
+    local runner=()
+    if [ "${#POSITIONAL[@]}" -eq 0 ]; then
+        for repo in $LINT_REPOS; do repos+=("$repo"); done
+    else
+        for arg in "${POSITIONAL[@]}"; do repos+=("$(resolve_repo "$arg")"); done
+    fi
+    if have uvx; then
+        runner=(uvx pre-commit)
+    elif have pre-commit; then
+        runner=(pre-commit)
+    else
+        die "neither uvx nor pre-commit is installed"
+    fi
+    for repo in "${repos[@]}"; do
+        dir="$(repo_dir "$repo")"
+        if ! is_checkout "$dir"; then
+            warn "no checkout for $repo at $dir"
+            failed=1
+            continue
+        fi
+        if [ ! -f "$dir/.pre-commit-config.yaml" ]; then
+            say "skip     : $repo (no .pre-commit-config.yaml)"
+            continue
+        fi
+        say "lint     : $repo"
+        if [ "$DRY_RUN" -eq 1 ]; then
+            say "+ (cd $dir && ${runner[*]} run --all-files)"
+            continue
+        fi
+        if ! ( cd "$dir" && "${runner[@]}" run --all-files ); then
+            warn "FAILED $repo"
+            failed=1
+        fi
+    done
+    [ "$failed" -eq 0 ] || exit 1
+}
+
+cmd_check() {
+    have uv || die "uv is not installed"
+    local repo dir failed=0
+    for repo in dronefly-monorepo $LOCK_REPOS; do
+        dir="$(repo_dir "$repo")"
+        if [ ! -f "$dir/uv.lock" ]; then
+            warn "missing lock: $repo ($dir)"
+            failed=1
+            continue
+        fi
+        say "lock     : $repo"
+        if [ "$DRY_RUN" -eq 1 ]; then
+            say "+ (cd $dir && uv lock --check)"
+            continue
+        fi
+        if ! ( cd "$dir" && uv lock --check ); then
+            warn "FAILED $repo: uv lock --check"
+            failed=1
+        fi
+    done
+    say "dep health: audit, divergence"
+    if [ "$DRY_RUN" -eq 1 ]; then
+        say "+ (cd $MONOREPO_DIR && uv run --project $MONOREPO_DIR python scripts/dep_health.py audit)"
+        say "+ (cd $MONOREPO_DIR && uv run --project $MONOREPO_DIR python scripts/dep_health.py divergence --fail)"
+    else
+        if ! ( cd "$MONOREPO_DIR" && uv run --project "$MONOREPO_DIR" python scripts/dep_health.py audit ); then
+            warn "FAILED: dep_health.py audit"
+            failed=1
+        fi
+        if ! ( cd "$MONOREPO_DIR" && uv run --project "$MONOREPO_DIR" python scripts/dep_health.py divergence --fail ); then
+            warn "FAILED: dep_health.py divergence"
+            failed=1
+        fi
+    fi
+    [ "$failed" -eq 0 ] || exit 1
+    [ "$DRY_RUN" -eq 1 ] || say "check    : all clean"
+}
+
+cmd_run() {
+    have uv || die "uv is not installed"
+    [ "${#POSITIONAL[@]}" -ge 2 ] || die "run needs a repository and a command: $PROG run REPO CMD [ARGS...]"
+    local repo dir
+    repo="$(resolve_repo "${POSITIONAL[0]}")"
+    dir="$(repo_dir "$repo")"
+    is_checkout "$dir" || die "no checkout for $repo at $dir"
+    local cmd=("${POSITIONAL[@]:1}")
+    if [ "$DRY_RUN" -eq 1 ]; then
+        say "+ (cd $dir && uv run --project $MONOREPO_DIR ${cmd[*]})"
+        return 0
+    fi
+    ( cd "$dir" && uv run --project "$MONOREPO_DIR" "${cmd[@]}" )
+}
+
+cmd_shell() {
+    local venv shell_bin
+    venv="$(venv_dir)"
+    [ -x "$venv/bin/python" ] || die "no virtualenv at $venv; run '$PROG init' or '$PROG update'"
+    shell_bin="${SHELL:-/bin/bash}"
+    if [ "$DRY_RUN" -eq 1 ]; then
+        say "+ VIRTUAL_ENV=$venv PATH=$venv/bin:\$PATH UV_NO_PROJECT=1 $shell_bin"
+        return 0
+    fi
+    say "shell    : $venv (plain 'uv run' uses it from any checkout; exit to leave)"
+    say "           sync dependencies only from the monorepo ('$PROG update' or 'uv sync' there)"
+    export VIRTUAL_ENV="$venv"
+    export PATH="$venv/bin:$PATH"
+    export UV_NO_PROJECT=1
+    exec "$shell_bin"
+}
+
 case "$COMMAND" in
     init) cmd_init ;;
     update) cmd_update ;;
     status) cmd_status ;;
     sync) cmd_sync ;;
+    test) cmd_test ;;
+    lint) cmd_lint ;;
+    check) cmd_check ;;
+    run) cmd_run ;;
+    shell) cmd_shell ;;
 esac
 
