@@ -1,7 +1,7 @@
 {
-	"author": ["SyntheticBee"],
-	"install_msg": "Thank you for installing Dronefly by SyntheticBee",
+	"author": ["Dronefly Project team"],
+	"install_msg": "Thank you for installing Dronefly, maintained by the Dronefly Project team.",
 	"name": "Dronefly",
-	"short": "Red V3 Cogs for naturalists by SyntheticBee",
-	"description": "Red V3 Cogs for naturalists by SyntheticBee"
+	"short": "iNaturalist and eBird cogs for Discord",
+	"description": "Dronefly Project cogs for iNaturalist and eBird on Discord."
 }
