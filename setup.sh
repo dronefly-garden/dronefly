@@ -41,7 +41,8 @@ Commands:
             member that owns a lock, plus the dependency-health checks (audit, divergence).
   run       Run a command inside a checkout with the shared virtualenv:
             `run REPO CMD [ARGS...]`, e.g. `run core pytest -q tests/store_test.py`.
-            Everything after REPO goes to the command untouched.
+            Everything after REPO goes to the command untouched, so put setup.sh options
+            (--monorepo, --dry-run) before `run`.
   shell     Start a shell in which plain `uv run ...` uses the shared virtualenv from any
             checkout (VIRTUAL_ENV set, UV_NO_PROJECT=1): `cd ../dronefly-core && uv run
             pytest` needs no switches and creates no per-repo .venv. Sync dependencies
