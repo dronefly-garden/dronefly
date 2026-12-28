@@ -43,8 +43,8 @@ PACKAGE_FILES: dict[str, Path] = {
 BASE_DEPS: dict[str, list[str]] = {
     "dronefly": [
         "Red-DiscordBot>=3.5.26,<4",
-        "dronefly-discord==0.7.0.dev1",
-        "dronefly-miner>=0.7.0.dev1",
+        "dronefly-discord==0.7.0.dev2",
+        "dronefly-miner>=0.7.0.dev2",
         "ebird-api>=3.0.6,<4",
         "filelock>=4.3.2,<5",
         "timeago>=1.0.15,<2",
@@ -55,7 +55,7 @@ BASE_DEPS: dict[str, list[str]] = {
         "inflect>=5.3.0,<6",
         "discord-py>=2.3.1",
         "pyinaturalist>=1.0.0.dev3",
-        "dronefly-core==0.7.0.dev1",
+        "dronefly-core==0.7.0.dev2",
         "requests>=2.34.2",
     ],
     "dronefly-core": [
