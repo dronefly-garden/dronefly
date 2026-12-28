@@ -30,6 +30,7 @@ From a clone of this repository (`dronefly`):
 ./setup.sh test            # run every test suite (or name repos: test core discord)
 ./setup.sh check           # uv lock --check in every repo + dependency-health checks
 ./setup.sh lint            # pre-commit run --all-files in the code checkouts
+./setup.sh cli             # the Dronefly CLI (no arguments: the (=) prompt)
 ./setup.sh shell           # a shell where plain `uv run` uses the workspace venv anywhere
 ./setup.sh help            # all options
 ```
@@ -53,6 +54,10 @@ suites run one repository at a time: `./setup.sh test` does that in the shared v
 or name the checkouts (`./setup.sh test core discord`). `./setup.sh run REPO CMD` runs any
 other command inside a checkout with the same virtualenv, e.g.
 `./setup.sh run core pytest -q tests/store_test.py`.
+
+The Dronefly CLI (`dronefly-cli`) has its own verb: `./setup.sh cli` opens its interactive
+`(=)` prompt, `./setup.sh cli --help` lists its commands, and `init` / `import` / `export`
+take the arguments shown there (`./setup.sh cli import workspace.toml --db ...`).
 
 If you would rather type plain `uv run` after `cd`-ing into a checkout, start
 `./setup.sh shell`: it activates the shared virtualenv and sets `UV_NO_PROJECT=1`, so

@@ -82,6 +82,7 @@ def test_help_lists_the_commands_and_options() -> None:
         "lint",
         "check",
         "run",
+        "cli",
         "shell",
         "--monorepo",
         "--from",
@@ -250,6 +251,37 @@ def test_lint_runs_all_files_and_skips_checkouts_without_a_hook_config(
     skipped = _run("--monorepo", str(monorepo), "lint", "cli", "--dry-run")
     assert skipped.returncode == 0, skipped.stderr
     assert "skip     : dronefly-cli" in skipped.stdout
+
+
+def test_cli_runs_the_dronefly_command_with_its_arguments(tmp_path: Path) -> None:
+    monorepo = _fake_workspace(tmp_path)
+    env, log = _recording_uv(tmp_path)
+
+    result = _run(
+        "--monorepo",
+        str(monorepo),
+        "cli",
+        "taxon",
+        "--markdown",
+        "picoides",
+        env=env,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert [args for _, args in _calls(log)] == [
+        f"run --project {monorepo} dronefly taxon --markdown picoides"
+    ]
+
+
+def test_cli_without_arguments_starts_the_interactive_prompt(
+    tmp_path: Path,
+) -> None:
+    monorepo = _fake_workspace(tmp_path)
+
+    result = _run("--monorepo", str(monorepo), "--dry-run", "cli")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == f"+ uv run --project {monorepo} dronefly"
 
 
 def test_shell_requires_the_shared_virtualenv(tmp_path: Path) -> None:

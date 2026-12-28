@@ -43,6 +43,11 @@ Commands:
             `run REPO CMD [ARGS...]`, e.g. `run core pytest -q tests/store_test.py`.
             Everything after REPO goes to the command untouched, so put setup.sh options
             (--monorepo, --dry-run) before `run`.
+  cli       Run the Dronefly CLI (`dronefly`) from the shared virtualenv: `cli [ARGS...]`.
+            No arguments starts the interactive prompt; everything after `cli` goes to the
+            CLI untouched (put setup.sh options before it). The CLI's own config and
+            database paths are absolute, so relative file arguments resolve against the
+            directory you run this from.
   shell     Start a shell in which plain `uv run ...` uses the shared virtualenv from any
             checkout (VIRTUAL_ENV set, UV_NO_PROJECT=1): `cd ../dronefly-core && uv run
             pytest` needs no switches and creates no per-repo .venv. Sync dependencies
@@ -118,16 +123,22 @@ while [ $# -gt 0 ]; do
         continue
     fi
     case "$1" in
-        init|update|status|sync|test|lint|check|shell)
-            [ -z "$COMMAND" ] || die "two commands given: $COMMAND and $1"
+        init|update|status|sync|test|lint|check|run|cli|shell)
+            if [ -n "$COMMAND" ]; then
+                case "$COMMAND" in
+                    # `test cli` / `lint cli` name the dronefly-cli checkout, not a
+                    # second command.
+                    test|lint) POSITIONAL+=("$1"); shift; continue ;;
+                esac
+                die "two commands given: $COMMAND and $1"
+            fi
             COMMAND="$1"
-            ;;
-        run)
-            [ -z "$COMMAND" ] || die "two commands given: $COMMAND and $1"
-            COMMAND="run"
-            # Everything after `run REPO` is the command to execute, so stop parsing
-            # options: `run core pytest -q` must pass -q through, not consume it here.
-            PASSTHROUGH=1
+            case "$COMMAND" in
+                # Everything after `run REPO` / `cli` is passed through untouched: `run core
+                # pytest -q` and `cli --markdown taxon ...` must not have their options
+                # consumed here.
+                run|cli) PASSTHROUGH=1 ;;
+            esac
             ;;
         help|-h|--help) usage; exit 0 ;;
         --monorepo)
@@ -367,6 +378,7 @@ cmd_init() {
     say "Workspace: $WORKSPACE_DIR"
     say "  tests    $PROG test"
     say "  check    $PROG check"
+    say "  cli      $PROG cli"
     say "  shell    $PROG shell"
     say "  status   $PROG status"
     say "  update   $PROG update"
@@ -680,6 +692,23 @@ cmd_run() {
     ( cd "$dir" && uv run --project "$MONOREPO_DIR" "${cmd[@]}" )
 }
 
+cmd_cli() {
+    have uv || die "uv is not installed"
+    [ -f "$MONOREPO_DIR/pyproject.toml" ] || die "no monorepo at $MONOREPO_DIR - run '$PROG init', or pass --monorepo DIR"
+    if [ "${#POSITIONAL[@]}" -gt 0 ]; then
+        if [ "$DRY_RUN" -eq 1 ]; then
+            say "+ uv run --project $MONOREPO_DIR dronefly ${POSITIONAL[*]}"
+            return 0
+        fi
+        exec uv run --project "$MONOREPO_DIR" dronefly "${POSITIONAL[@]}"
+    fi
+    if [ "$DRY_RUN" -eq 1 ]; then
+        say "+ uv run --project $MONOREPO_DIR dronefly"
+        return 0
+    fi
+    exec uv run --project "$MONOREPO_DIR" dronefly
+}
+
 cmd_shell() {
     local venv shell_bin
     venv="$(venv_dir)"
@@ -706,6 +735,7 @@ case "$COMMAND" in
     lint) cmd_lint ;;
     check) cmd_check ;;
     run) cmd_run ;;
+    cli) cmd_cli ;;
     shell) cmd_shell ;;
 esac
 
