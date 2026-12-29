@@ -10,7 +10,7 @@ from dronefly.core.models import Context as DroneflyContext
 from redbot.core import commands
 
 from .workspace import LayeredContextWorkspace
-from .utils import get_dronefly_user
+from .utils import get_cog, get_dronefly_user
 
 
 def asyncify(self, method):
@@ -34,6 +34,12 @@ async def get_dronefly_ctx(
     """Build a Dronefly context backed by the writable workspace DB."""
 
     discord_user = user or red_ctx.author
+    if cog is None:
+        # Listener and context-menu contexts (`PartialContext`) carry no
+        # `.cog`, unlike a Red command context. Resolve the loaded cog so the
+        # workspace shares its instance store instead of falling back to the
+        # standalone DB, which does not hold the bot's users.
+        cog = get_cog(red_ctx)
     dronefly_user = await get_dronefly_user(red_ctx, discord_user, anywhere=anywhere)
     # Share the cog's single LayeredWorkspace; never open a new connection.
     if cog is not None and getattr(cog, "workspace", None) is not None:
