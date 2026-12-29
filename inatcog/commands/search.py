@@ -41,9 +41,7 @@ class CommandsSearch(INatEmbeds, MixinMeta):
                 except LookupError as err:
                     await apologize(ctx, str(err))
                     return
-                await self.bot.get_command("taxon")(
-                    ctx, query=str(query_response.taxon.id)
-                )
+                await self._start_taxon_menu(ctx, query_response)
                 return
             mat = re.search(PAT_USER_LINK, result)
             if mat:
