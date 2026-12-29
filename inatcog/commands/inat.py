@@ -6,8 +6,6 @@ from typing import Optional, Union
 
 import discord
 from redbot.core import checks, commands
-from redbot.core.utils.menus import DEFAULT_CONTROLS, menu, start_adding_reactions
-from redbot.core.utils.chat_formatting import pagify
 
 from dronefly.discord.embeds import make_embed
 
@@ -16,6 +14,7 @@ from ..converters.base import InheritableBoolConverter, ServerScopeConverter
 from ..embeds.inat import INatEmbed, INatEmbeds
 from ..intents import send_with_notice
 from ..interfaces import MixinMeta
+from ..menus.generic import EmbedListMenu, EmbedListSource
 from ..projects import get_event_project_config
 
 LISTEN_VALUE = {
@@ -542,18 +541,6 @@ class CommandsInat(INatEmbeds, MixinMeta):
     async def inat_set(self, ctx):
         """Change `iNat` settings (mods)."""
 
-    @inat.command(name="test", hidden=True)
-    async def inat_test(self, ctx):
-        """Test command."""
-        msg = await ctx.send(
-            embed=make_embed(title="Test", description="Reactions test.")
-        )
-        if (
-            not ctx.guild
-            or ctx.channel.permissions_for(ctx.guild.me).read_message_history
-        ):
-            start_adding_reactions(msg, ["\N{THREE BUTTON MOUSE}"])
-
     @inat_set.command(name="bot_prefixes")
     @checks.admin_or_permissions(manage_messages=True)
     async def set_bot_prefixes(self, ctx, *, prefixes: str):
@@ -1031,35 +1018,11 @@ class CommandsInat(INatEmbeds, MixinMeta):
             title="Embed attributes", description=attributes_inspect
         )
         embeds.append(attributes_embed)
-        reactions = message.reactions
-        if reactions:
-            reactions_table = ""
-            all_users = await self.config.all_users()
-            for reaction in reactions:
-                reactions_table += f"{reaction.emoji}: {reaction.count}\n"
-                known_users = []
-                unknown_users = []
-                async for user in reaction.users():
-                    if not user.bot:
-                        if user.id in all_users:
-                            known_users.append(f"`{user.id}`")
-                        else:
-                            unknown_users.append(f"`{user.id}`")
-                if known_users:
-                    reactions_table += "\n".join(known_users) + "\n"
-                if unknown_users:
-                    reactions_table += "*unknown:*\n" + "\n".join(unknown_users) + "\n"
-            pages = [page for page in pagify(reactions_table, page_length=500)]
-            page_number = 0
-            for page in pages:
-                page_number += 1
-                reactions_embed = make_embed(
-                    title=f"Message reactions (page {page_number} of {len(pages)})",
-                    description=page,
-                )
-                embeds.append(reactions_embed)
 
-        await menu(ctx, embeds, DEFAULT_CONTROLS)
+        await EmbedListMenu(
+            source=EmbedListSource(entries=embeds, per_page=1),
+            allow_any_user=True,
+        ).start(ctx=ctx)
 
     @inat_show.command(name="autoobs")
     async def show_autoobs(self, ctx):

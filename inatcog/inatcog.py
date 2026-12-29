@@ -3,15 +3,11 @@
 import asyncio
 import re
 from abc import ABC
-from datetime import timedelta
 import logging
-from functools import partial
 from pathlib import Path
-from typing import DefaultDict, Tuple
 
 import inflect
 from redbot.core import commands, Config, data_manager
-from redbot.core.utils.antispam import AntiSpam
 
 from dronefly.core.permissions import ROLE_SETTINGS
 from dronefly.miner import DB_PATH
@@ -78,15 +74,6 @@ class INatCog(
 ):
     """Commands provided by `inatcog`."""
 
-    spam_intervals = [
-        # spamming too fast is > 1 reaction a second for 3 seconds
-        (timedelta(seconds=3), 5),
-        # spamming too long is > 1 reaction every two seconds for 20 seconds
-        (timedelta(seconds=20), 10),
-        # spamming high volume is > 1 reaction every 4 seconds for 3 minutes
-        (timedelta(minutes=3), 45),
-    ]
-
     def __init__(self, bot: commands.Bot):
         super().__init__()
         self.bot = bot
@@ -115,7 +102,6 @@ class INatCog(
         )
         self.api = INatAPI()
         self.inat_client = iNatClient(loop=bot.loop, creds={"refresh": True})
-        self.interactions = dict()
         self.menu_sessions = MenuSessions()
         self.p = inflect.engine()  # pylint: disable=invalid-name
         self.obs_query = INatObsQuery(self)
@@ -146,11 +132,6 @@ class INatCog(
                 db_path,
             )
         self.user_cache_init = {}  # Deprecated: no longer referenced
-        self.reaction_locks = {}
-        self.predicate_locks = {}
-        self.member_as: DefaultDict[Tuple[int, int], AntiSpam] = DefaultDict(
-            partial(AntiSpam, self.spam_intervals)
-        )
 
         self.config.register_global(
             home=97394, schema_version=_SCHEMA_VERSION
@@ -191,7 +172,6 @@ class INatCog(
         self._cleaned_up = False
         self._workspace_init_error: Exception | None = None
         self._init_task: asyncio.Task = self.bot.loop.create_task(self.initialize())
-        self._log_ignored_reactions = False
         self._ready_event: asyncio.Event = asyncio.Event()
 
     async def cog_before_invoke(self, ctx: commands.Context):
@@ -235,12 +215,8 @@ class INatCog(
                 exc_info=True,
             )
         finally:
-            await self._load_interactions()
             await restore_menu_sessions(self)
             self._ready_event.set()
-
-    async def _load_interactions(self) -> None:
-        return
 
     async def _migrate_config(self, from_version: int, to_version: int) -> None:
         if from_version == to_version:

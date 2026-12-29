@@ -32,10 +32,7 @@ from redbot.core.commands import BadArgument
 
 from .autocomplete import discord_taxon_autocomplete
 from ..converters.reply import EmptyArgument, parse_combined_query, TaxonReplyConverter
-from ..embeds.common import (
-    add_reactions_with_cancel,
-    apologize,
-)
+from ..embeds.common import apologize
 from ..embeds.inat import INatEmbeds
 from ..interfaces import MixinMeta
 from ..taxa import get_taxon
@@ -117,8 +114,6 @@ class CommandsTaxon(INatEmbeds, MixinMeta):
             inat_client=ctx.inat_client,
             for_place=for_place,
             related_embed=related_embed,
-            delete_message_after=False,
-            clear_reactions_after=True,
             cog=self,
             session_hooks=self.menu_sessions,
         ).start(ctx=ctx)
@@ -168,7 +163,7 @@ class CommandsTaxon(INatEmbeds, MixinMeta):
         **Related help topics:**
         - `[p]taxon_query` for *taxon query* terms
         - `[p]query` for help with other *query* terms
-        - `[p]reactions` describes the *reaction buttons*
+        - `[p]describe buttons` describes the *social menu buttons*
         - `[p]help s taxa` to search and browse matching taxa
         """
         await ctx.defer()
@@ -189,7 +184,6 @@ class CommandsTaxon(INatEmbeds, MixinMeta):
         • `[p]help s taxa` to search and browse matching taxa
         """  # noqa: E501
         error_msg = None
-        msg = None
         async with self._get_taxon_response(ctx, query) as (query_response, _query):
             if not query_response:
                 return
@@ -278,8 +272,6 @@ class CommandsTaxon(INatEmbeds, MixinMeta):
                 )
                 await TaxonListMenu(
                     source=source,
-                    delete_message_after=False,
-                    clear_reactions_after=False,
                     cog=self,
                     page_start=0,
                 ).start(ctx=ctx)
@@ -287,9 +279,6 @@ class CommandsTaxon(INatEmbeds, MixinMeta):
                 error_msg = str(err)
         if error_msg:
             await apologize(ctx, error_msg)
-        else:
-            if msg:
-                await add_reactions_with_cancel(ctx, msg, [])
 
     @staticmethod
     def combine_taxon_name_args(ctx, taxon_names: list[str], more_names: str):
@@ -349,17 +338,15 @@ class CommandsTaxon(INatEmbeds, MixinMeta):
                 lang = await get_lang(ctx)
                 full_name = format_taxon_name(taxon, lang=lang)
                 if TRACHEOPHYTA_ID not in taxon.ancestor_ids:
-                    msg = await ctx.send(
+                    await ctx.send(
                         f"{full_name} is not in Tracheophyta (Vascular Plants)"
                     )
-                    await add_reactions_with_cancel(ctx, msg, [])
                     return
 
                 if taxon.rank not in ("genus", "species"):
-                    msg = await ctx.send(
+                    await ctx.send(
                         f"{full_name} must be a genus or species, not: {taxon.rank}"
                     )
-                    await add_reactions_with_cancel(ctx, msg, [])
                     return
 
                 # Find first map at bonap.net for current valid name, or if not

@@ -2,8 +2,8 @@
 
 Regression (2026-12-28): a taxon display created by the `dot_taxon` listener
 answered its user button with "Your iNat account is not known here."
-`dot_taxon` (like `autoobs` and the reaction handlers) builds a
-`PartialContext`, which has no `.cog`. Without a cog, `get_dronefly_ctx`
+`dot_taxon` (like `autoobs`) builds a `PartialContext`, which has no
+`.cog`. Without a cog, `get_dronefly_ctx`
 built a `LayeredContextWorkspace` with no shared store, so it opened the
 standalone DB (`~/.local/share/dronefly-core/workspace.db`) on first use
 instead of the cog's instance DB, and the bot's known users were not found.

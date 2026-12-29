@@ -1,10 +1,12 @@
 """Module for search command group."""
 
+from copy import copy
 from math import ceil
 import re
 from typing import Optional, Union
 import urllib.parse
 
+import discord
 from dronefly.core.formatters.constants import WWW_BASE_URL
 from dronefly.core.parsers.url import (
     PAT_PLACE_LINK,
@@ -15,7 +17,6 @@ from dronefly.core.parsers.url import (
 from dronefly.core.query.query import Query
 from dronefly.discord.embeds import make_embed
 from redbot.core import checks, commands
-from redbot.core.utils.menus import menu, DEFAULT_CONTROLS
 
 from ..common import grouper
 from ..converters.base import NaturalQueryConverter
@@ -23,6 +24,7 @@ from ..converters.reply import TaxonReplyConverter
 from ..embeds.common import apologize
 from ..embeds.inat import INatEmbeds
 from ..interfaces import MixinMeta
+from ..menus.generic import SearchMenu
 from ..utils import use_client
 
 
@@ -30,18 +32,6 @@ class CommandsSearch(INatEmbeds, MixinMeta):
     """Mixin providing search command group."""
 
     async def _search(self, ctx, query: Union[Query, str], keyword: Optional[str]):
-        async def cancel_timeout(
-            ctx, pages, controls, message, page, _timeout, _reaction
-        ):
-            await menu(ctx, pages, controls, message, page, 0.1)
-
-        def get_result(page, results, result_index):
-            selected_result_offset = result_index + page * per_embed_page
-            last_index = len(results) - 1
-            if selected_result_offset > last_index:
-                selected_result_offset = last_index
-            return results[selected_result_offset]
-
         async def _display_selected(ctx, result):
             mat = re.search(PAT_TAXON_LINK, result)
             if mat:
@@ -57,9 +47,12 @@ class CommandsSearch(INatEmbeds, MixinMeta):
                 return
             mat = re.search(PAT_USER_LINK, result)
             if mat:
-                await ctx.send(
-                    f"{WWW_BASE_URL}/people/{mat['user_id'] or mat['login']}"
-                )
+                url = f"{WWW_BASE_URL}/people/{mat['user_id'] or mat['login']}"
+                interaction = getattr(ctx, "interaction", None)
+                if interaction is not None:
+                    await interaction.followup.send(url)
+                else:
+                    await ctx.send(url)
                 return
             mat = re.search(PAT_PROJECT_LINK, result)
             if mat:
@@ -68,24 +61,6 @@ class CommandsSearch(INatEmbeds, MixinMeta):
             mat = re.search(PAT_PLACE_LINK, result)
             if mat:
                 await self.bot.get_command("place")(ctx, query=mat["place_id"])
-
-        async def display_selected_reaction(
-            ctx, pages, controls, message, page, timeout, reaction
-        ):  # pylint: disable=too-many-arguments
-            result = get_result(page, results, selected_index[0])
-            if result:
-                await _display_selected(ctx, result)
-            if ctx.guild and ctx.channel.permissions_for(ctx.guild.me).manage_messages:
-                await message.remove_reaction(reaction, ctx.author)
-            await menu(ctx, pages, controls, message, page, timeout)
-
-        async def update_and_display_selected_reaction(
-            ctx, pages, controls, message, page, timeout, reaction
-        ):  # pylint: disable=too-many-arguments
-            selected_index[0] = buttons.index(reaction)
-            await display_selected_reaction(
-                ctx, pages, controls, message, page, timeout, reaction
-            )
 
         def make_search_embeds(
             query_title, page, thumbnails, index, per_embed_page, pages_len
@@ -137,49 +112,26 @@ class CommandsSearch(INatEmbeds, MixinMeta):
             per_embed_page = 10
             return (total_results, results, thumbnails, per_api_page, per_embed_page)
 
-        def get_button_controls(results):
-            all_buttons = [
-                "\U0001f1e6",  # :regional_indicator_a:
-                "\U0001f1e7",  # :regional_indicator_b:
-                "\U0001f1e8",  # :regional_indicator_c:
-                "\U0001f1e9",  # :regional_indicator_d:
-                "\U0001f1ea",  # :regional_indicator_e:
-                "\U0001f1eb",  # :regional_indicator_f:
-                "\U0001f1ec",  # :regional_indicator_g:
-                "\U0001f1ed",  # :regional_indicator_h:
-                "\U0001f1ee",  # :regional_indicator_i:
-                "\U0001f1ef",  # :regional_indicator_j:
-            ][:per_embed_page]
-            buttons_count = min(len(results), len(all_buttons))
-            buttons = all_buttons[:buttons_count]
-            controls = DEFAULT_CONTROLS.copy()
-            letter_button_reaction = update_and_display_selected_reaction
-            for button in buttons:
-                controls[button] = letter_button_reaction
-            return (buttons, controls)
+        def make_search_option(result, index):
+            text = re.sub(r"^:[A-Za-z0-9_]+:\s*", "", result)
+            match = re.match(r"\[(?P<label>[^\]]+)\]\((?P<url>[^)]+)\)", text)
+            if match:
+                label = match.group("label")
+                description = match.group("url")
+            else:
+                label = text
+                description = None
+            label = label[:100] or f"Result {index + 1}"
+            kwargs = {"label": label, "value": str(index)}
+            if description:
+                kwargs["description"] = description[:100]
+            return discord.SelectOption(**kwargs)
 
-        def format_page(buttons, group, selected=0):
-            def text_style(i):
-                if query_type != "obs":
-                    return ""
-
-            def format_result(result, i):
-                return " ".join((buttons[i], result))
-
-            lines = [
-                (text_style(i) + format_result(result, i) + text_style(i))
-                for i, result in enumerate(filter(None, group), 0)
+        def format_embeds(results, total_results, per_api_page, per_embed_page):
+            groups = [
+                list(filter(None, group)) for group in grouper(results, per_embed_page)
             ]
-            page = "\n".join(lines)
-            return page
-
-        def format_embeds(
-            results, total_results, per_api_page, per_embed_page, buttons
-        ):
-            pages = []
-            for group in grouper(results, per_embed_page):
-                page = format_page(buttons, group)
-                pages.append(page)
+            pages = ["\n".join(group) for group in groups]
 
             pages_len = len(pages)  # Causes enumeration (works against lazy load).
             if len(results) < total_results:
@@ -193,18 +145,23 @@ class CommandsSearch(INatEmbeds, MixinMeta):
                 )
                 for index, page in enumerate(pages, start=0)
             ]
-            return embeds
+            options = [
+                [
+                    make_search_option(result, page_index * per_embed_page + local)
+                    for local, result in enumerate(group)
+                ]
+                for page_index, group in enumerate(groups)
+            ]
+            return embeds, options
 
         error_msg = None
-        pages = []
         embeds = []
-        controls = []
+        options = []
+        results = []
         async with ctx.typing():
             try:
                 _query = query
-                query_type, query_title, url, kwargs = await get_query_args(
-                    _query, keyword
-                )
+                _, query_title, url, kwargs = await get_query_args(_query, keyword)
                 (
                     total_results,
                     results,
@@ -225,9 +182,8 @@ class CommandsSearch(INatEmbeds, MixinMeta):
                             "Check for mistakes in spelling or syntax.\n"
                             f"Type `{ctx.clean_prefix}help search` for help.",
                         )
-                buttons, controls = get_button_controls(results)
-                embeds = format_embeds(
-                    results, total_results, per_api_page, per_embed_page, buttons
+                embeds, options = format_embeds(
+                    results, total_results, per_api_page, per_embed_page
                 )
 
             except LookupError as err:
@@ -235,13 +191,18 @@ class CommandsSearch(INatEmbeds, MixinMeta):
 
         if error_msg:
             await apologize(ctx, error_msg)
-        elif pages:
-            await pages.start(ctx)
         else:
-            # Track index in outer scope
-            # - TODO: use a menu class (from vendored menu) and make this an attribute.
-            selected_index = [0]
-            await menu(ctx, embeds, controls, timeout=60)
+
+            async def on_select(interaction, value):
+                result = results[int(value)]
+                await interaction.response.defer()
+                selected_ctx = copy(ctx)
+                selected_ctx.interaction = interaction
+                await _display_selected(selected_ctx, result)
+
+            await SearchMenu(
+                embeds=embeds, options=options, on_select=on_select, cog=self
+            ).start(ctx)
 
     @commands.group(
         aliases=["s"], invoke_without_command=True
@@ -252,9 +213,8 @@ class CommandsSearch(INatEmbeds, MixinMeta):
         """Search iNat observations, taxa, places, projects.
 
         • Observations are searched by default.
-        • Use the arrow reaction buttons to navigate through pages.
-        • Press a lettered reaction button to display the result in more
-          detail.
+        • Use the arrow buttons to navigate through pages.
+        • Select a result from the menu to display it in more detail.
         • See subcommand help topics for more information on each kind
           of result, e.g. `[p]help search taxa` describes taxa results,
           whether from `[p]search` or `[p]search taxa`.

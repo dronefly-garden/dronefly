@@ -296,6 +296,29 @@ async def test_count_menu_survives_restart(store):
 
 
 @pytest.mark.asyncio(loop_scope="session")
+async def test_deleted_message_drops_menu_session(store):
+    bot = FakeBot()
+    cog = FakeCog(bot, store)
+    bot.cog = cog
+    menu = make_menu(cog, "taxon")
+    await cog.menu_sessions.save(menu)
+    key = menu_session_key(None, 600, 700)
+    assert await cog.config.get_menu_session(key) is not None
+
+    from inatcog.listeners import Listeners
+
+    listeners = object.__new__(Listeners)
+    listeners.bot = bot
+    listeners.config = cog.config
+    listeners._ready_event = asyncio.Event()
+    listeners._ready_event.set()
+    payload = SimpleNamespace(guild_id=None, channel_id=600, message_id=700)
+
+    await Listeners.on_raw_message_delete(listeners, payload)
+    assert await cog.config.get_menu_session(key) is None
+
+
+@pytest.mark.asyncio(loop_scope="session")
 async def test_expired_and_unknown_menu_states_are_discarded(store):
     bot = FakeBot()
     cog = FakeCog(bot, store)

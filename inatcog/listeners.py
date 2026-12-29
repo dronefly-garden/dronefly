@@ -1,10 +1,7 @@
 """Listeners module for inatcog."""
 
 from datetime import datetime, timedelta, timezone
-from typing import Tuple
-import asyncio
 import contextlib
-from copy import copy
 import logging
 import re
 
@@ -12,13 +9,12 @@ import discord
 from redbot.core import commands
 from redbot.core.commands import BadArgument
 from .converters.base import NaturalQueryConverter
-from .embeds.common import NoRoomInDisplay
-from .embeds.inat import INatEmbed, INatEmbeds, REACTION_EMOJI
+from .embeds.inat import INatEmbeds
 from .interfaces import MixinMeta
 from .menu_sessions import menu_session_key, unregister_live_menu
 from .menus.generic import EmbedMenu, EmbedSource
 from .obs import maybe_match_obs
-from .partials import PartialContext, PartialMessage
+from .partials import PartialContext
 from dronefly.core.query import prepare_query_for_count, prepare_query_for_taxon
 from dronefly.core.query.formatters import (
     get_query_count_formatter,
@@ -37,8 +33,6 @@ logger = logging.getLogger("red.dronefly." + __name__)
 # Minimum 4 characters, first dot must not be followed by a space. Last dot
 # must not be preceded by a space.
 DOT_TAXON_PAT = re.compile(r"(^|\s)\.(?P<query>[^\s\.].{2,}?[^\s\.])\.(\s|$)")
-KNOWN_REACTION_EMOJIS = REACTION_EMOJI.values()
-UNKNOWN_REACTION_MSG = "Not a known reaction."
 
 # pylint: disable=no-member, assigning-non-slot
 # - See https://github.com/PyCQA/pylint/issues/981
@@ -219,8 +213,6 @@ class Listeners(INatEmbeds, MixinMeta):
                                     query_response=query_response,
                                 )
                                 menu = CountMenu(
-                                    delete_message_after=False,
-                                    clear_reactions_after=True,
                                     cog=self,
                                     inat_client=ctx.inat_client,
                                     source=CountSource(
@@ -258,8 +250,6 @@ class Listeners(INatEmbeds, MixinMeta):
                                     source=TaxonSource(taxon_formatter),
                                     inat_client=ctx.inat_client,
                                     for_place=for_place,
-                                    delete_message_after=False,
-                                    clear_reactions_after=True,
                                     cog=self,
                                     session_hooks=self.menu_sessions,
                                 )
@@ -297,191 +287,3 @@ class Listeners(INatEmbeds, MixinMeta):
             else await guild_config.autoobs_prevew()
         )
         return autoobs, autoobs_preview
-
-    async def handle_member_reaction(
-        self,
-        emoji: discord.PartialEmoji,
-        member: discord.Member,
-        message: discord.Message,
-        action: str,
-    ):
-        """Central handler for member reactions."""
-
-        def fake_command_context(message, command, member):
-            fake_command_message = PartialMessage(member, message.guild)
-            ctx = PartialContext(
-                self.bot,
-                message.guild,
-                message.channel,
-                member,
-                fake_command_message,
-                command,
-                None,
-            )
-            return ctx
-
-        def dispatch_commandstats(ctx):
-            self.bot.dispatch("commandstats_action", ctx)
-
-        if not message.embeds or not message.reactions:
-            return
-        reaction = next(
-            (
-                reaction
-                for reaction in message.reactions
-                if reaction.emoji == str(emoji)
-            ),
-            None,
-        )
-        if not reaction or not reaction.me:
-            return
-
-        # TODO: class for interactions? currently just a dict keyed by full
-        # message id and content is the parsed inat_embed
-        # - this needs two corresponding pieces of code to make it work across cog reloads:
-        #   - save all of those interactions in Config when cog is unloaded
-        #   - load them from Config when cog is loaded
-        full_message_id = (
-            f"{message.guild.id}-{message.channel.id}-{message.id}"
-            if message.guild
-            else f"{message.channel.id}-{message.id}"
-        )
-        inat_embed = self.interactions.get(full_message_id)
-        if not inat_embed:
-            inat_embed = INatEmbed.from_discord_embed(message.embeds[0])
-            # Maintain a shadow copy of the INatEmbed which is an augmented discord.Embed
-            # that knows all of the iNat-specific parts. We never go out to the Discord
-            # network from here on until the interaction ends, updating and writing out
-            # this copy of the embed from here on.
-            self.interactions[full_message_id] = inat_embed
-        msg = copy(message)
-        msg.embeds[0] = inat_embed
-
-        try:
-            if str(emoji) == REACTION_EMOJI["taxonomy"]:
-                command = "react taxonomy"
-                # TODO: DRY up with a context manager:
-                ctx = fake_command_context(message, command, member)
-                async with self.inat_client.set_ctx_from_user(ctx) as inat_client:
-                    ctx.inat_client = inat_client
-                    await self.maybe_update_taxonomy(ctx, msg)
-                    dispatch_commandstats(ctx)
-            elif not inat_embed.has_places():
-                if str(emoji) == REACTION_EMOJI["self"]:
-                    command = "react self"
-                    ctx = fake_command_context(message, command, member)
-                    async with self.inat_client.set_ctx_from_user(ctx) as inat_client:
-                        ctx.inat_client = inat_client
-                        await self.maybe_update_user(
-                            ctx, msg, member=member, action=action
-                        )
-                        dispatch_commandstats(ctx)
-                elif str(emoji) == REACTION_EMOJI["user"]:
-                    ctx = PartialContext(
-                        self.bot, message.guild, message.channel, member, None
-                    )
-                    async with self.inat_client.set_ctx_from_user(ctx) as inat_client:
-                        ctx.inat_client = inat_client
-                        await self.maybe_update_user_by_name(
-                            ctx, msg=msg, member=member
-                        )
-                        dispatch_commandstats(ctx)
-            if not (inat_embed.has_users() or inat_embed.has_not_by_users()):
-                if str(emoji) == REACTION_EMOJI["home"]:
-                    command = "react home"
-                    ctx = fake_command_context(message, command, member)
-                    async with self.inat_client.set_ctx_from_user(ctx) as inat_client:
-                        ctx.inat_client = inat_client
-                        await self.maybe_update_place(ctx, msg, member, action)
-                        dispatch_commandstats(ctx)
-                elif str(emoji) == REACTION_EMOJI["place"]:
-                    command = "react place"
-                    ctx = fake_command_context(message, command, member)
-                    async with self.inat_client.set_ctx_from_user(ctx) as inat_client:
-                        ctx.inat_client = inat_client
-                        await self.maybe_update_place_by_name(ctx, msg, member)
-                        dispatch_commandstats(ctx)
-        except NoRoomInDisplay as err:
-            if message.id not in self.predicate_locks:
-                self.predicate_locks[message.id] = asyncio.Lock()
-            async with self.predicate_locks[message.id]:
-                error_message = await message.channel.send(err.args[0])
-                await asyncio.sleep(15)
-                with contextlib.suppress(discord.HTTPException):
-                    await error_message.delete()
-        except Exception:
-            logger.error(
-                "Exception handling %s %s reaction by %s on %s",
-                action,
-                str(emoji),
-                repr(member),
-                repr(message),
-            )
-            raise
-
-    def maybe_get_reaction(
-        self, payload: discord.raw_models.RawReactionActionEvent
-    ) -> Tuple[discord.Member, discord.Message]:
-        """Return reaction member & message if valid."""
-        if str(payload.emoji) not in KNOWN_REACTION_EMOJIS:
-            raise ValueError(UNKNOWN_REACTION_MSG)
-        guild_id = payload.guild_id or 0
-        if not guild_id:
-            # in DM
-            member = self.bot.get_user(payload.user_id)
-        else:
-            guild = self.bot.get_guild(payload.guild_id)
-            member = guild.get_member(payload.user_id)
-            # defensive: not possible?
-            if member is None:
-                raise ValueError("User is not a guild member.")
-        if member.bot:
-            raise ValueError("User is a bot.")
-        if self.member_as[(guild_id, member.id)].spammy:
-            logger.info(
-                "Spammy: %d-%d-%d; ignored reaction: %s",
-                guild_id,
-                payload.channel_id,
-                member.id,
-                payload.emoji,
-            )
-            raise ValueError("Member is being spammy")
-        message = next(
-            (msg for msg in self.bot.cached_messages if msg.id == payload.message_id),
-            None,
-        )
-        if message:
-            if message.author != self.bot.user:
-                raise ValueError("Reaction is not to our own message.")
-            self.member_as[(guild_id, member.id)].stamp()
-        return (member, message)
-
-    @commands.Cog.listener()
-    async def on_raw_reaction_add(
-        self, payload: discord.raw_models.RawReactionActionEvent
-    ) -> None:
-        """Central handler for reactions added to bot messages."""
-        await self._ready_event.wait()
-        try:
-            member, message = self.maybe_get_reaction(payload)
-        except ValueError as err:
-            if self._log_ignored_reactions and str(err) != UNKNOWN_REACTION_MSG:
-                logger.debug(str(err) + "\n" + repr(payload))
-            return
-        if message:
-            await self.handle_member_reaction(payload.emoji, member, message, "add")
-
-    @commands.Cog.listener()
-    async def on_raw_reaction_remove(
-        self, payload: discord.raw_models.RawReactionActionEvent
-    ) -> None:
-        """Central handler for reactions removed from bot messages."""
-        await self._ready_event.wait()
-        try:
-            member, message = self.maybe_get_reaction(payload)
-        except ValueError as err:
-            if self._log_ignored_reactions and str(err) != UNKNOWN_REACTION_MSG:
-                logger.debug(str(err) + "\n" + repr(payload))
-            return
-        if message:
-            await self.handle_member_reaction(payload.emoji, member, message, "remove")

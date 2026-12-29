@@ -31,7 +31,6 @@ from dronefly.discord.users import make_user_embed
 from pyinaturalist.models import User
 from redbot.core import checks, commands
 from redbot.core.commands import BadArgument
-from redbot.core.utils.menus import menu, DEFAULT_CONTROLS
 from redbot.core.utils.predicates import MessagePredicate
 
 from ..checks import can_manage_users, known_inat_user
@@ -44,6 +43,7 @@ from ..embeds.common import apologize
 from ..embeds.inat import INatEmbeds
 from ..intents import intent_notice
 from ..interfaces import MixinMeta
+from ..menus.generic import EmbedListMenu, EmbedListSource
 from ..users import get_inat_user
 from ..utils import cache_busting_id, get_valid_user_config, use_client
 
@@ -797,7 +797,10 @@ class CommandsUser(INatEmbeds, MixinMeta):
                 )
                 for index, page in enumerate(pages, start=1)
             ]
-            await menu(ctx, embeds, DEFAULT_CONTROLS)
+            await EmbedListMenu(
+                source=EmbedListSource(entries=embeds, per_page=1),
+                allow_any_user=True,
+            ).start(ctx=ctx)
         else:
             await apologize(ctx, "No known members matched.")
 

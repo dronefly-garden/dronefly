@@ -189,7 +189,7 @@ class CommandsLast(INatEmbeds, MixinMeta):
         rank_keyword = RANK_EQUIVALENTS.get(rank) or rank
         if last.obs.taxon:
             if last.obs.taxon.rank == rank_keyword:
-                await self.send_embed_for_taxon(ctx, last.obs.taxon)
+                await self.bot.get_command("taxon")(ctx, query=str(last.obs.taxon.id))
             else:
                 full_record = await get_taxon(ctx, last.obs.taxon.id)
                 ancestor = await self.taxon_query.get_taxon_ancestor(
@@ -300,7 +300,7 @@ class CommandsLast(INatEmbeds, MixinMeta):
 
         rank_keyword = RANK_EQUIVALENTS.get(rank) or rank
         if last.taxon.rank == rank_keyword:
-            await self.send_embed_for_taxon(ctx, last.taxon)
+            await self.bot.get_command("taxon")(ctx, query=str(last.taxon.id))
         else:
             full_record = await get_taxon(ctx, last.taxon.id)
             ancestor = await self.taxon_query.get_taxon_ancestor(

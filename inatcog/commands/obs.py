@@ -40,12 +40,11 @@ from pyinaturalist import RANK_EQUIVALENTS, RANK_LEVELS
 from inatcog.menus.generic import EmbedListMenu, EmbedListSource, EmbedMenu, EmbedSource
 from redbot.core import checks, commands
 from redbot.core.commands import BadArgument
-from redbot.core.utils.menus import menu, DEFAULT_CONTROLS
 
 from .autocomplete import discord_taxon_autocomplete
 from ..common import grouper
 from ..converters.reply import EmptyArgument, parse_combined_query, TaxonReplyConverter
-from ..embeds.common import apologize, add_reactions_with_cancel
+from ..embeds.common import apologize
 from ..embeds.inat import INatEmbed, INatEmbeds
 from ..interfaces import MixinMeta
 from ..obs import get_formatted_user_counts, maybe_match_obs
@@ -69,9 +68,6 @@ class CommandsObs(INatEmbeds, MixinMeta):
             client=ctx.inat_client, query_response=query_response
         )
         await CountMenu(
-            # Discord parameters
-            delete_message_after=False,
-            clear_reactions_after=True,
             # Dronefly-discord parameters
             cog=self,
             inat_client=ctx.inat_client,
@@ -377,8 +373,6 @@ class CommandsObs(INatEmbeds, MixinMeta):
                 await ObservationSearchMenu(
                     source=source,
                     cog=self,
-                    delete_message_after=False,
-                    clear_reactions_after=False,
                     obs_command=obs_command,
                 ).start(ctx=ctx)
             except (BadArgument, LookupError, ValueError) as err:
@@ -551,7 +545,6 @@ class CommandsObs(INatEmbeds, MixinMeta):
         ```
         """  # noqa: E501
         error_msg = None
-        msg = None
         async with ctx.typing():
             try:
                 if isinstance(query, Query):
@@ -602,8 +595,6 @@ class CommandsObs(INatEmbeds, MixinMeta):
                 )
                 await TaxonListMenu(
                     source=source,
-                    delete_message_after=False,
-                    clear_reactions_after=False,
                     cog=self,
                     page_start=0,
                 ).start(ctx=ctx)
@@ -611,9 +602,6 @@ class CommandsObs(INatEmbeds, MixinMeta):
                 error_msg = str(err)
         if error_msg:
             await apologize(ctx, error_msg)
-        else:
-            if msg:
-                await add_reactions_with_cancel(ctx, msg, [])
 
     @commands.group(
         invoke_without_command=True, aliases=["tab"]
@@ -630,15 +618,15 @@ class CommandsObs(INatEmbeds, MixinMeta):
         e.g.
         ```
         [p]tab fish from home
-             -> per place (home listed; others react to add)
+             -> per place (home listed; add via place button)
         [p]tab fish by me
-             -> per user (self listed; others react to add)
+             -> per user (self listed; add via user button)
         [p]tab fish not by me
-             -> per unobserved by (self listed; others react to add)
+             -> per unobserved by (self listed; add via user button)
         [p]tab fish id by me
-             -> per identified by (self listed; others react to add)
+             -> per identified by (self listed; add via user button)
         [p]tab fish from canada by me
-             -> per user (self listed; others react to add) but only fish from canada are tabulated
+             -> per user (self listed; add via user button) but only fish from canada are tabulated
         ```
         """  # noqa: E501
         async with ctx.typing():
@@ -761,7 +749,10 @@ class CommandsObs(INatEmbeds, MixinMeta):
         if error_msg:
             await apologize(ctx, error_msg)
         elif len(embeds) > 1:
-            await menu(ctx, embeds, DEFAULT_CONTROLS)
+            await EmbedListMenu(
+                source=EmbedListSource(entries=embeds, per_page=1),
+                allow_any_user=True,
+            ).start(ctx=ctx)
         else:
             await ctx.send(embed=embeds[0])
 
