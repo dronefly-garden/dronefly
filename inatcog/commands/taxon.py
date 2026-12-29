@@ -120,6 +120,7 @@ class CommandsTaxon(INatEmbeds, MixinMeta):
             delete_message_after=False,
             clear_reactions_after=True,
             cog=self,
+            session_hooks=self.menu_sessions,
         ).start(ctx=ctx)
 
     async def taxon_autocomplete(

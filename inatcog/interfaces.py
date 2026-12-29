@@ -10,6 +10,7 @@ from redbot.core.bot import Red
 from redbot.core.utils.antispam import AntiSpam
 from .api import INatAPI
 from .client import iNatClient
+from .menu_sessions import MenuSessions
 from .obs_query import INatObsQuery
 from .places import INatPlaceTable
 from .projects import INatProjectTable
@@ -32,6 +33,7 @@ class MixinMeta(ABC):
         self.api: INatAPI
         self.inat_client: iNatClient
         self.interactions: dict
+        self.menu_sessions: MenuSessions
         self.bot: Red
         self.p: engine  # pylint: disable=invalid-name
         self.user_table: INatUserTable

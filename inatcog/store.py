@@ -368,3 +368,26 @@ class WorkspaceConfig:
                 await self.store.set_alias(
                     event_key, "event", abbrev, target_id=project_id
                 )
+
+    # --- Posted menu sessions (for revival after a restart) ---
+
+    async def all_menu_sessions(self) -> dict[str, dict[str, Any]]:
+        return await self.store.list_menu_sessions()
+
+    async def get_menu_session(self, message_key: str) -> Optional[dict[str, Any]]:
+        return await self.store.get_menu_session(message_key)
+
+    async def set_menu_session(
+        self,
+        message_key: str,
+        menu_kind: str,
+        state: dict[str, Any],
+        expires_at: str,
+    ) -> None:
+        await self.store.set_menu_session(message_key, menu_kind, state, expires_at)
+
+    async def delete_menu_session(self, message_key: str) -> bool:
+        return await self.store.delete_menu_session(message_key)
+
+    async def prune_menu_sessions(self, before: str) -> int:
+        return await self.store.prune_menu_sessions(before)

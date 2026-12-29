@@ -81,6 +81,7 @@ class CommandsObs(INatEmbeds, MixinMeta):
             ),
             # Core parameters
             for_place=for_place,
+            session_hooks=self.menu_sessions,
         ).start(ctx=ctx)
 
     @staticmethod

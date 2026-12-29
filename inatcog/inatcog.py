@@ -35,6 +35,7 @@ from .places import INatPlaceTable
 from .projects import INatProjectTable
 from .query import INatQuery
 from .listeners import Listeners
+from .menu_sessions import MenuSessions, restore_menu_sessions
 from .search import INatSiteSearch
 from .taxa import TaxonAutocompleteManager
 from .taxon_query import INatTaxonQuery
@@ -115,6 +116,7 @@ class INatCog(
         self.api = INatAPI()
         self.inat_client = iNatClient(loop=bot.loop, creds={"refresh": True})
         self.interactions = dict()
+        self.menu_sessions = MenuSessions()
         self.p = inflect.engine()  # pylint: disable=invalid-name
         self.obs_query = INatObsQuery(self)
         self.taxon_query = INatTaxonQuery(self)
@@ -234,6 +236,7 @@ class INatCog(
             )
         finally:
             await self._load_interactions()
+            await restore_menu_sessions(self)
             self._ready_event.set()
 
     async def _load_interactions(self) -> None:

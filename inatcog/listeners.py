@@ -15,6 +15,7 @@ from .converters.base import NaturalQueryConverter
 from .embeds.common import NoRoomInDisplay
 from .embeds.inat import INatEmbed, INatEmbeds, REACTION_EMOJI
 from .interfaces import MixinMeta
+from .menu_sessions import menu_session_key, unregister_live_menu
 from .menus.generic import EmbedMenu, EmbedSource
 from .obs import maybe_match_obs
 from .partials import PartialContext, PartialMessage
@@ -102,6 +103,17 @@ class Listeners(INatEmbeds, MixinMeta):
                     await reminder_msg.delete(delay=60.0)
                 except discord.HTTPException:
                     pass
+
+    @commands.Cog.listener()
+    async def on_raw_message_delete(
+        self, payload: discord.RawMessageDeleteEvent
+    ) -> None:
+        """Drop persisted menu state when a posted menu message is deleted."""
+        await self._ready_event.wait()
+        key = menu_session_key(payload.guild_id, payload.channel_id, payload.message_id)
+        unregister_live_menu(self.bot, key)
+        with contextlib.suppress(Exception):
+            await self.config.delete_menu_session(key)
 
     @commands.Cog.listener()
     async def on_message_without_command(self, message: discord.Message) -> None:
@@ -216,6 +228,7 @@ class Listeners(INatEmbeds, MixinMeta):
                                         formatter=count_formatter,
                                     ),
                                     for_place=for_place,
+                                    session_hooks=self.menu_sessions,
                                 )
                             else:
                                 query_response = await prepare_query_for_taxon(
@@ -248,6 +261,7 @@ class Listeners(INatEmbeds, MixinMeta):
                                     delete_message_after=False,
                                     clear_reactions_after=True,
                                     cog=self,
+                                    session_hooks=self.menu_sessions,
                                 )
 
                             display_msg = await menu.start(ctx=ctx)
