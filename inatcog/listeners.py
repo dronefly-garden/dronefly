@@ -209,7 +209,6 @@ class Listeners(INatEmbeds, MixinMeta):
                                 menu = CountMenu(
                                     delete_message_after=False,
                                     clear_reactions_after=True,
-                                    timeout=0,
                                     cog=self,
                                     inat_client=ctx.inat_client,
                                     source=CountSource(
@@ -248,7 +247,6 @@ class Listeners(INatEmbeds, MixinMeta):
                                     for_place=for_place,
                                     delete_message_after=False,
                                     clear_reactions_after=True,
-                                    timeout=0,
                                     cog=self,
                                 )
 

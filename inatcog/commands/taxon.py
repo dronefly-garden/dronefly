@@ -119,7 +119,6 @@ class CommandsTaxon(INatEmbeds, MixinMeta):
             related_embed=related_embed,
             delete_message_after=False,
             clear_reactions_after=True,
-            timeout=0,
             cog=self,
         ).start(ctx=ctx)
 
@@ -280,7 +279,6 @@ class CommandsTaxon(INatEmbeds, MixinMeta):
                     source=source,
                     delete_message_after=False,
                     clear_reactions_after=False,
-                    timeout=None,
                     cog=self,
                     page_start=0,
                 ).start(ctx=ctx)

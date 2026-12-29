@@ -72,7 +72,6 @@ class CommandsObs(INatEmbeds, MixinMeta):
             # Discord parameters
             delete_message_after=False,
             clear_reactions_after=True,
-            timeout=0,
             # Dronefly-discord parameters
             cog=self,
             inat_client=ctx.inat_client,
@@ -380,7 +379,6 @@ class CommandsObs(INatEmbeds, MixinMeta):
                     delete_message_after=False,
                     clear_reactions_after=False,
                     obs_command=obs_command,
-                    timeout=0,
                 ).start(ctx=ctx)
             except (BadArgument, LookupError, ValueError) as err:
                 await apologize(ctx, str(err))
@@ -605,7 +603,6 @@ class CommandsObs(INatEmbeds, MixinMeta):
                     source=source,
                     delete_message_after=False,
                     clear_reactions_after=False,
-                    timeout=None,
                     cog=self,
                     page_start=0,
                 ).start(ctx=ctx)
