@@ -3,7 +3,7 @@
 import asyncio
 import re
 from abc import ABC
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 import logging
 from functools import partial
 from pathlib import Path
@@ -17,7 +17,7 @@ from dronefly.core.permissions import ROLE_SETTINGS
 from dronefly.miner import DB_PATH
 
 from .api import INatAPI
-from .constants import COG_NAME
+from .constants import COG_NAME, INTERACTION_CACHE_TTL
 from .client import iNatClient
 from .intents import log_missing_optional_intents
 from .commands.event import CommandsEvent
@@ -237,7 +237,32 @@ class INatCog(
             self._ready_event.set()
 
     async def _load_interactions(self) -> None:
-        return
+        """Restore cached reaction interactions from the workspace DB."""
+        if getattr(self, "_workspace_init_error", None) is not None:
+            return
+        cutoff = (datetime.now(timezone.utc) - INTERACTION_CACHE_TTL).isoformat()
+        try:
+            pruned = await self.config.prune_interactions(cutoff)
+        except Exception:  # noqa: BLE001 - cache maintenance must not break init
+            logger.exception("Could not prune cached message interactions")
+            pruned = 0
+        if pruned:
+            logger.info("Pruned %d stale cached message interactions", pruned)
+        try:
+            cached = await self.config.all_interactions()
+        except Exception:  # noqa: BLE001 - the cache is best-effort
+            logger.exception("Could not load cached message interactions")
+            return
+        if not cached:
+            return
+        from .embeds.inat import INatEmbed
+
+        for key, payload in cached.items():
+            try:
+                self.interactions[key] = INatEmbed.from_dict(payload)
+            except Exception:  # noqa: BLE001 - skip unreadable rows
+                logger.warning("Ignoring unreadable cached interaction %s", key)
+        logger.info("Loaded %d cached message interactions", len(self.interactions))
 
     async def _migrate_config(self, from_version: int, to_version: int) -> None:
         if from_version == to_version:
