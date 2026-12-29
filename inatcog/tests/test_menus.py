@@ -112,23 +112,31 @@ def make_search_menu():
 async def test_search_menu_pages_updates_options_and_shows_selected_result():
     menu, selected = make_search_menu()
     interaction = FakeInteraction(user_id=10, owner_ids={1})
+    assert menu.selected_value == "0"
+    assert menu.result_select.options[0].default is True
+    assert menu.result_select.options[1].default is False
 
     await menu.show_checked_page(1, interaction)
     assert menu.current_page == 1
     assert [opt.value for opt in menu.result_select.options] == ["2"]
+    assert menu.result_select.options[0].default is True
     assert menu.selected_value == "2"
     assert interaction.response.edits[0]["embed"].title == "Page 2"
 
     await menu.show_checked_page(2, interaction)
     assert menu.current_page == 0
     assert [opt.value for opt in menu.result_select.options] == ["0", "1"]
+    assert menu.result_select.options[0].default is True
     assert menu.selected_value == "0"
 
     await menu.show_checked_page(-1, interaction)
     assert menu.current_page == 1
+    await menu.show_checked_page(0, interaction)
 
     await menu.select_result(interaction, "1")
     assert menu.selected_value == "1"
+    assert menu.result_select.options[0].default is False
+    assert menu.result_select.options[1].default is True
     assert selected == []
     assert interaction.response.deferred is True
 
@@ -159,6 +167,7 @@ async def test_search_menu_start_includes_paging_buttons_for_multiple_pages():
     ctx = SimpleNamespace(author=SimpleNamespace(id=10), send=send)
     message = await menu.start(ctx)
     assert message.embed.title == "Page 1"
+    assert menu.result_select.options[0].default is True
     assert [item.custom_id for item in menu.children] == [
         "back",
         "forward",

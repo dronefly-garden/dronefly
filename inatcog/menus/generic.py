@@ -236,9 +236,10 @@ class SearchMenu(DiscordBaseMenu):
         self.forward_button = ForwardButton(discord.ButtonStyle.grey, 0)
         self.show_button = ShowSearchResultButton(discord.ButtonStyle.grey, 0)
         self.stop_button = StopButton(discord.ButtonStyle.grey, 0)
-        self.result_select = SearchResultSelect(self, options[0] if options else [])
         if options and options[0]:
             self.selected_value = options[0][0].value
+        self._mark_selected_option()
+        self.result_select = SearchResultSelect(self, options[0] if options else [])
 
     async def send_initial_message(self, ctx: commands.Context):
         self.ctx = ctx
@@ -265,12 +266,13 @@ class SearchMenu(DiscordBaseMenu):
     ):
         self.current_page = page_number
         if self.options:
-            self.result_select.options = self.options[page_number]
             self.selected_value = (
                 self.options[page_number][0].value
                 if self.options[page_number]
                 else None
             )
+            self._mark_selected_option()
+            self.result_select.options = self.options[page_number]
         if interaction.response.is_done():
             await interaction.edit_original_response(
                 embed=self.embeds[page_number], view=self
@@ -294,7 +296,14 @@ class SearchMenu(DiscordBaseMenu):
 
     async def select_result(self, interaction: discord.Interaction, value: str):
         self.selected_value = value
+        self._mark_selected_option()
+        self.result_select.options = self.options[self.current_page]
         await interaction.response.defer()
+
+    def _mark_selected_option(self):
+        page_options = self.options[self.current_page] if self.options else []
+        for option in page_options:
+            option.default = option.value == self.selected_value
 
     async def show_selected(self, interaction: discord.Interaction):
         value = self.selected_value
