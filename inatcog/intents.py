@@ -20,9 +20,9 @@ emulating reply chains with saved references and parsing member messages' iNat
 URLs without privileged Message Content.
 
 A ``@commands.Cog.listener()`` does not make a feature privileged by itself:
-for example ``inatcog.listeners.on_raw_message_delete`` cleans up menu sessions
-under the non-privileged ``guild_messages`` intent from an ID-only payload and
-needs no Message Content.
+for example ``inatcog.listeners.on_raw_message_delete`` and
+``on_raw_bulk_message_delete`` clean up menu sessions under the non-privileged
+``guild_messages`` intent from ID-only payloads and need no Message Content.
 """
 
 import logging

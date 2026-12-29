@@ -32,11 +32,11 @@ logger = logging.getLogger("red.dronefly." + __name__)
 
 # A Cog listener is not automatically a privileged-intent feature. Only
 # on_message_without_command consumes optional privileged Message Content
-# (autoobs / dot_taxon); on_raw_message_delete below is plain menu-session
-# cleanup under the non-privileged guild_messages/messages intent, with an
-# ID-only payload. Do not remove non-privileged listeners under the
-# privileged-intent cleanup policy; see .clinerules "Optional privileged
-# intents" and inatcog/intents.py.
+# (autoobs / dot_taxon); on_raw_message_delete and on_raw_bulk_message_delete
+# below are plain menu-session cleanup under the non-privileged
+# guild_messages/messages intent, with ID-only payloads. Do not remove
+# non-privileged listeners under the privileged-intent cleanup policy; see
+# .clinerules "Optional privileged intents" and inatcog/intents.py.
 
 # Minimum 4 characters, first dot must not be followed by a space. Last dot
 # must not be preceded by a space.
@@ -106,6 +106,14 @@ class Listeners(INatEmbeds, MixinMeta):
                 except discord.HTTPException:
                     pass
 
+    async def _delete_menu_session_for_message(
+        self, guild_id, channel_id: int, message_id: int
+    ) -> None:
+        key = menu_session_key(guild_id, channel_id, message_id)
+        unregister_live_menu(self.bot, key)
+        with contextlib.suppress(Exception):
+            await self.config.delete_menu_session(key)
+
     @commands.Cog.listener()
     async def on_raw_message_delete(
         self, payload: discord.RawMessageDeleteEvent
@@ -121,10 +129,25 @@ class Listeners(INatEmbeds, MixinMeta):
         not be removed as though it were one.
         """
         await self._ready_event.wait()
-        key = menu_session_key(payload.guild_id, payload.channel_id, payload.message_id)
-        unregister_live_menu(self.bot, key)
-        with contextlib.suppress(Exception):
-            await self.config.delete_menu_session(key)
+        await self._delete_menu_session_for_message(
+            payload.guild_id, payload.channel_id, payload.message_id
+        )
+
+    @commands.Cog.listener()
+    async def on_raw_bulk_message_delete(
+        self, payload: discord.RawBulkMessageDeleteEvent
+    ) -> None:
+        """Drop persisted menu state for messages removed in a bulk delete.
+
+        Discord sends this raw event instead of individual message-delete events
+        for a purge or other bulk deletion. It has the same non-privileged,
+        ID-only payload contract as ``on_raw_message_delete``.
+        """
+        await self._ready_event.wait()
+        for message_id in payload.message_ids:
+            await self._delete_menu_session_for_message(
+                payload.guild_id, payload.channel_id, message_id
+            )
 
     @commands.Cog.listener()
     async def on_message_without_command(self, message: discord.Message) -> None:

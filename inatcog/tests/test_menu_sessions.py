@@ -30,6 +30,7 @@ from inatcog.menu_sessions import (
     MENU_SESSION_VERSION,
     MenuSessions,
     encode_menu_session,
+    has_live_menu,
     menu_session_key,
     restore_menu_sessions,
 )
@@ -316,6 +317,43 @@ async def test_deleted_message_drops_menu_session(store):
 
     await Listeners.on_raw_message_delete(listeners, payload)
     assert await cog.config.get_menu_session(key) is None
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_bulk_deleted_messages_drop_menu_sessions(store):
+    bot = FakeBot()
+    cog = FakeCog(bot, store)
+    bot.cog = cog
+    menus = [
+        make_menu(cog, "taxon", message_id=700),
+        make_menu(cog, "count", message_id=701),
+        make_menu(cog, "taxon", message_id=702),
+    ]
+    for menu in menus:
+        await cog.menu_sessions.save(menu)
+    keys = [menu_session_key(None, 600, message_id) for message_id in (700, 701, 702)]
+    for key in keys:
+        assert await cog.config.get_menu_session(key) is not None
+        assert has_live_menu(bot, key)
+
+    from inatcog.listeners import Listeners
+
+    listeners = object.__new__(Listeners)
+    listeners.bot = bot
+    listeners.config = cog.config
+    listeners._ready_event = asyncio.Event()
+    listeners._ready_event.set()
+    payload = SimpleNamespace(
+        guild_id=None, channel_id=600, message_ids=[700, 701, 999]
+    )
+
+    await Listeners.on_raw_bulk_message_delete(listeners, payload)
+    assert await cog.config.get_menu_session(keys[0]) is None
+    assert await cog.config.get_menu_session(keys[1]) is None
+    assert await cog.config.get_menu_session(keys[2]) is not None
+    assert not has_live_menu(bot, keys[0])
+    assert not has_live_menu(bot, keys[1])
+    assert has_live_menu(bot, keys[2])
 
 
 @pytest.mark.asyncio(loop_scope="session")
