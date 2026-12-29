@@ -109,25 +109,34 @@ def make_search_menu():
 
 
 @pytest.mark.asyncio(loop_scope="session")
-async def test_search_menu_pages_updates_options_and_calls_on_select():
+async def test_search_menu_pages_updates_options_and_shows_selected_result():
     menu, selected = make_search_menu()
     interaction = FakeInteraction(user_id=10, owner_ids={1})
 
     await menu.show_checked_page(1, interaction)
     assert menu.current_page == 1
     assert [opt.value for opt in menu.result_select.options] == ["2"]
+    assert menu.selected_value == "2"
     assert interaction.response.edits[0]["embed"].title == "Page 2"
 
     await menu.show_checked_page(2, interaction)
     assert menu.current_page == 0
     assert [opt.value for opt in menu.result_select.options] == ["0", "1"]
+    assert menu.selected_value == "0"
 
     await menu.show_checked_page(-1, interaction)
     assert menu.current_page == 1
 
     await menu.select_result(interaction, "1")
+    assert menu.selected_value == "1"
+    assert selected == []
+    assert interaction.response.deferred is True
+
+    await menu.show_selected(interaction)
     assert selected == [(interaction, "1")]
     assert menu.result_select.custom_id == "search_result"
+    assert menu.show_button.custom_id == "show_result"
+    assert str(menu.show_button.emoji) == "\N{WHITE HEAVY CHECK MARK}"
 
 
 @pytest.mark.asyncio(loop_scope="session")
@@ -153,8 +162,9 @@ async def test_search_menu_start_includes_paging_buttons_for_multiple_pages():
     assert [item.custom_id for item in menu.children] == [
         "back",
         "forward",
-        "search_result",
+        "show_result",
         "stop",
+        "search_result",
     ]
 
 

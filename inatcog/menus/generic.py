@@ -1,4 +1,4 @@
-from typing import Any, Awaitable, Callable
+from typing import Any, Awaitable, Callable, Optional
 
 import discord
 from discord.ext import commands
@@ -179,11 +179,28 @@ class SearchResultSelect(discord.ui.Select):
             max_values=1,
             options=options,
             custom_id="search_result",
+            row=1,
         )
         self.selected = selected
 
     async def callback(self, interaction: discord.Interaction):
         await self._search_menu.select_result(interaction, self.values[0])
+
+
+class ShowSearchResultButton(discord.ui.Button):
+    """Open the result selected in a SearchMenu."""
+
+    def __init__(
+        self,
+        style: discord.ButtonStyle,
+        row: Optional[int],
+    ) -> None:
+        super().__init__(style=style, row=row, custom_id="show_result")
+        self.style = style
+        self.emoji = "\N{WHITE HEAVY CHECK MARK}"
+
+    async def callback(self, interaction: discord.Interaction):
+        await self.view.show_selected(interaction)
 
 
 class SearchMenu(DiscordBaseMenu):
@@ -194,8 +211,10 @@ class SearchMenu(DiscordBaseMenu):
     message: discord.Message = None
     back_button: discord.Button = None
     forward_button: discord.Button = None
+    show_button: discord.Button = None
     stop_button: discord.Button = None
     result_select: SearchResultSelect = None
+    selected_value: Optional[str] = None
 
     def __init__(
         self,
@@ -215,8 +234,11 @@ class SearchMenu(DiscordBaseMenu):
         self.current_page = 0
         self.back_button = BackButton(discord.ButtonStyle.grey, 0)
         self.forward_button = ForwardButton(discord.ButtonStyle.grey, 0)
+        self.show_button = ShowSearchResultButton(discord.ButtonStyle.grey, 0)
         self.stop_button = StopButton(discord.ButtonStyle.grey, 0)
         self.result_select = SearchResultSelect(self, options[0] if options else [])
+        if options and options[0]:
+            self.selected_value = options[0][0].value
 
     async def send_initial_message(self, ctx: commands.Context):
         self.ctx = ctx
@@ -233,8 +255,9 @@ class SearchMenu(DiscordBaseMenu):
         if len(self.embeds) > 1:
             self.add_item(self.back_button)
             self.add_item(self.forward_button)
-        self.add_item(self.result_select)
+        self.add_item(self.show_button)
         self.add_item(self.stop_button)
+        self.add_item(self.result_select)
         return await self.send_initial_message(ctx)
 
     async def show_page(
@@ -243,6 +266,11 @@ class SearchMenu(DiscordBaseMenu):
         self.current_page = page_number
         if self.options:
             self.result_select.options = self.options[page_number]
+            self.selected_value = (
+                self.options[page_number][0].value
+                if self.options[page_number]
+                else None
+            )
         if interaction.response.is_done():
             await interaction.edit_original_response(
                 embed=self.embeds[page_number], view=self
@@ -265,6 +293,18 @@ class SearchMenu(DiscordBaseMenu):
         await self.show_page(page_number, interaction)
 
     async def select_result(self, interaction: discord.Interaction, value: str):
+        self.selected_value = value
+        await interaction.response.defer()
+
+    async def show_selected(self, interaction: discord.Interaction):
+        value = self.selected_value
+        if value is None and self.options and self.options[self.current_page]:
+            value = self.options[self.current_page][0].value
+        if value is None:
+            await interaction.response.send_message(
+                "No result selected.", ephemeral=True
+            )
+            return
         await self.on_select(interaction, value)
 
     async def interaction_check(self, interaction: discord.Interaction):
