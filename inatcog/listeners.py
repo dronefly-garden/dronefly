@@ -30,7 +30,6 @@ from dronefly.discord.menus import (
     TaxonMenu,
     TaxonSource,
 )
-from .utils import interaction_key, message_interaction_key
 
 logger = logging.getLogger("red.dronefly." + __name__)
 
@@ -323,10 +322,16 @@ class Listeners(INatEmbeds, MixinMeta):
         if not reaction or not reaction.me:
             return
 
-        # Cache the parsed INatEmbed by message: it is the shadow copy updated
-        # in place for the rest of this interaction, and persisted to the
-        # workspace DB so that it survives a cog reload.
-        full_message_id = message_interaction_key(message)
+        # TODO: class for interactions? currently just a dict keyed by full
+        # message id and content is the parsed inat_embed
+        # - this needs two corresponding pieces of code to make it work across cog reloads:
+        #   - save all of those interactions in Config when cog is unloaded
+        #   - load them from Config when cog is loaded
+        full_message_id = (
+            f"{message.guild.id}-{message.channel.id}-{message.id}"
+            if message.guild
+            else f"{message.channel.id}-{message.id}"
+        )
         inat_embed = self.interactions.get(full_message_id)
         if not inat_embed:
             inat_embed = INatEmbed.from_discord_embed(message.embeds[0])
@@ -334,7 +339,7 @@ class Listeners(INatEmbeds, MixinMeta):
             # that knows all of the iNat-specific parts. We never go out to the Discord
             # network from here on until the interaction ends, updating and writing out
             # this copy of the embed from here on.
-            await self.save_interaction(full_message_id, inat_embed)
+            self.interactions[full_message_id] = inat_embed
         msg = copy(message)
         msg.embeds[0] = inat_embed
 
@@ -466,18 +471,3 @@ class Listeners(INatEmbeds, MixinMeta):
             return
         if message:
             await self.handle_member_reaction(payload.emoji, member, message, "remove")
-
-    @commands.Cog.listener()
-    async def on_raw_message_delete(
-        self, payload: discord.raw_models.RawMessageDeleteEvent
-    ) -> None:
-        """Drop cached interaction state for a deleted message."""
-        await self._ready_event.wait()
-        key = interaction_key(payload.guild_id, payload.channel_id, payload.message_id)
-        self.interactions.pop(key, None)
-        if getattr(self, "_workspace_init_error", None) is not None:
-            return
-        try:
-            await self.config.delete_interaction(key)
-        except Exception:  # noqa: BLE001 - a stale cache row is pruned later
-            logger.exception("Could not delete cached interaction %s", key)

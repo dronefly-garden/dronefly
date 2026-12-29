@@ -24,21 +24,6 @@ COG_TO_CORE_USER_KEY = {
 COG_HAS_USER_DEFAULTS = ["home"]
 
 
-def interaction_key(guild_id, channel_id, message_id) -> str:
-    """Return the cache key for a message interaction: guild-channel-message."""
-    return (
-        f"{guild_id}-{channel_id}-{message_id}"
-        if guild_id
-        else f"{channel_id}-{message_id}"
-    )
-
-
-def message_interaction_key(message: discord.Message) -> str:
-    """Return the cache key for a Discord message's interaction."""
-    guild = message.guild
-    return interaction_key(guild.id if guild else None, message.channel.id, message.id)
-
-
 def use_client(coro_or_command):
     is_command = isinstance(coro_or_command, commands.Command)
     if not is_command and not asyncio.iscoroutinefunction(coro_or_command):

@@ -65,7 +65,7 @@ from ..taxa import (
     TAXON_IDBY_HEADER_PAT,
 )
 from ..users import get_inat_user
-from ..utils import get_lang, message_interaction_key
+from ..utils import get_lang
 
 logger = logging.getLogger("red.dronefly." + __name__)
 
@@ -500,16 +500,6 @@ EMOJI = {
 # like check_taxon_query, or else split to own mixin.
 class INatEmbeds(MixinMeta):
     """Provide embeds for iNatCog."""
-
-    async def save_interaction(self, key: str, inat_embed: INatEmbed) -> None:
-        """Cache the parsed embed in memory and persist it across reloads."""
-        self.interactions[key] = inat_embed
-        if getattr(self, "_workspace_init_error", None) is not None:
-            return
-        try:
-            await self.config.set_interaction(key, inat_embed.to_dict())
-        except Exception:  # noqa: BLE001 - the in-memory cache still works
-            logger.exception("Could not persist cached interaction %s", key)
 
     def check_taxon_query(self, ctx, query):
         """Check for valid taxon query."""
@@ -1366,7 +1356,6 @@ class INatEmbeds(MixinMeta):
                 return
         inat_embed.description = new_description
         await message.edit(embed=inat_embed)
-        await self.save_interaction(message_interaction_key(message), inat_embed)
 
     async def update_totals(
         self,
@@ -1454,7 +1443,11 @@ class INatEmbeds(MixinMeta):
         counts_pat,
     ):
         """Update totals for message locked."""
-        full_message_id = message_interaction_key(msg)
+        full_message_id = (
+            f"{msg.guild.id}-{msg.channel.id}-{msg.id}"
+            if msg.guild
+            else f"{msg.channel.id}-{msg.id}"
+        )
         if full_message_id not in self.reaction_locks:
             self.reaction_locks[full_message_id] = asyncio.Lock()
         async with self.reaction_locks[full_message_id]:
@@ -1493,7 +1486,6 @@ class INatEmbeds(MixinMeta):
                         if not inat_embed.image:
                             inat_embed.set_footer(text="")
                 await msg.edit(embed=inat_embed)
-                await self.save_interaction(full_message_id, inat_embed)
 
     async def update_place_totals(
         self, description, taxon, place, action, inat_embed, place_counts_pat
@@ -1542,7 +1534,11 @@ class INatEmbeds(MixinMeta):
         self, msg: discord.Message, taxon, place, action, place_counts_pat
     ):
         """Update place totals for message locked."""
-        full_message_id = message_interaction_key(msg)
+        full_message_id = (
+            f"{msg.guild.id}-{msg.channel.id}-{msg.id}"
+            if msg.guild
+            else f"{msg.channel.id}-{msg.id}"
+        )
         if full_message_id not in self.reaction_locks:
             self.reaction_locks[full_message_id] = asyncio.Lock()
         async with self.reaction_locks[full_message_id]:
@@ -1571,4 +1567,3 @@ class INatEmbeds(MixinMeta):
                 else:
                     inat_embed.set_footer(text="")
                 await msg.edit(embed=inat_embed)
-                await self.save_interaction(full_message_id, inat_embed)

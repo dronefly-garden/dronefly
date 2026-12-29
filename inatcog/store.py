@@ -368,20 +368,3 @@ class WorkspaceConfig:
                 await self.store.set_alias(
                     event_key, "event", abbrev, target_id=project_id
                 )
-
-    # --- Cached message interactions (persisted across cog reloads) ---
-
-    async def all_interactions(self) -> dict[str, dict[str, Any]]:
-        return await self.store.list_interactions()
-
-    async def get_interaction(self, message_key: str) -> Optional[dict[str, Any]]:
-        return await self.store.get_interaction(message_key)
-
-    async def set_interaction(self, message_key: str, embed: dict[str, Any]) -> None:
-        await self.store.set_interaction(message_key, embed)
-
-    async def delete_interaction(self, message_key: str) -> bool:
-        return await self.store.delete_interaction(message_key)
-
-    async def prune_interactions(self, before: str) -> int:
-        return await self.store.prune_interactions(before)

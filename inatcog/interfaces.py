@@ -2,7 +2,7 @@
 
 from abc import ABC
 from asyncio import Event
-from typing import DefaultDict, Optional, Tuple
+from typing import DefaultDict, Tuple
 
 from inflect import engine
 from redbot.core import Config
@@ -48,4 +48,3 @@ class MixinMeta(ABC):
         self.member_as: DefaultDict[Tuple[int, int], AntiSpam]
         self._log_ignored_reactions: bool
         self._ready_event: Event
-        self._workspace_init_error: Optional[Exception]
