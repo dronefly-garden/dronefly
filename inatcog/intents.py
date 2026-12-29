@@ -8,6 +8,21 @@ The intents really are optional: the affected features degrade rather than
 break, so nothing here refuses or blocks a setting. We only make the
 degradation visible - once to the bot owner in the log at startup, and again
 wherever a setting or status for an affected feature is shown.
+
+Privileged intents are reserved for optional features only: the existing
+Message Content features (autoobs and `.taxon.`) and Guild Members features
+(membership lists/status), and new optional features using the same mechanics
+(e.g. listening for another special markup or URL and auto-responding). They
+are not a new required way to use the bot. Prefer a no-intent path for anything
+a privileged feature provides; see issue #214
+(https://github.com/dronefly-garden/dronefly/issues/214) for an example of
+emulating reply chains with saved references and parsing member messages' iNat
+URLs without privileged Message Content.
+
+A ``@commands.Cog.listener()`` does not make a feature privileged by itself:
+for example ``inatcog.listeners.on_raw_message_delete`` cleans up menu sessions
+under the non-privileged ``guild_messages`` intent from an ID-only payload and
+needs no Message Content.
 """
 
 import logging

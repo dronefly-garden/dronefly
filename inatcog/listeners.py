@@ -30,6 +30,14 @@ from dronefly.discord.menus import (
 
 logger = logging.getLogger("red.dronefly." + __name__)
 
+# A Cog listener is not automatically a privileged-intent feature. Only
+# on_message_without_command consumes optional privileged Message Content
+# (autoobs / dot_taxon); on_raw_message_delete below is plain menu-session
+# cleanup under the non-privileged guild_messages/messages intent, with an
+# ID-only payload. Do not remove non-privileged listeners under the
+# privileged-intent cleanup policy; see .clinerules "Optional privileged
+# intents" and inatcog/intents.py.
+
 # Minimum 4 characters, first dot must not be followed by a space. Last dot
 # must not be preceded by a space.
 DOT_TAXON_PAT = re.compile(r"(^|\s)\.(?P<query>[^\s\.].{2,}?[^\s\.])\.(\s|$)")
@@ -102,7 +110,16 @@ class Listeners(INatEmbeds, MixinMeta):
     async def on_raw_message_delete(
         self, payload: discord.RawMessageDeleteEvent
     ) -> None:
-        """Drop persisted menu state when a posted menu message is deleted."""
+        """Drop persisted menu state when a posted menu message is deleted.
+
+        This listener does not require a privileged intent. Discord's raw
+        message-delete event is delivered under the non-privileged
+        ``guild_messages``/``messages`` intent, which Red enables for normal
+        operation; the payload contains only IDs, never message content. A bot
+        without the optional Message Content intent (e.g. CuckooBee) still
+        receives it. This is not an optional-privileged-intent feature and must
+        not be removed as though it were one.
+        """
         await self._ready_event.wait()
         key = menu_session_key(payload.guild_id, payload.channel_id, payload.message_id)
         unregister_live_menu(self.bot, key)
