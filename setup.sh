@@ -39,6 +39,13 @@ Commands:
             or only those named.
   check     Verify without changing anything: `uv lock --check` in the monorepo and every
             member that owns a lock, plus the dependency-health checks (audit, divergence).
+  uplift    Raise a dependency floor across the workspace - the simple advisory uplift:
+            `uplift PACKAGE VERSION`, e.g. `uplift pyarrow 26.0.1`. Raises the >= floor in
+            every pyproject that declares it (dependencies and constraint-dependencies),
+            mirrors BASE_DEPS and inatcog/info.json, relocks every lock that carries the
+            package, and verifies (`uv lock --check`, no unrelated version changes,
+            divergence). Refuses anything that is not a plain floor raise and rolls back on
+            failure. Changes are left uncommitted unless --commit is given.
   run       Run a command inside a checkout with the shared virtualenv:
             `run REPO CMD [ARGS...]`, e.g. `run core pytest -q tests/store_test.py`.
             Everything after REPO goes to the command untouched, so put setup.sh options
@@ -72,12 +79,17 @@ Options:
   --from USER@HOST  sync: the host to copy refs from, e.g. --from redbot@bgpc.
   --from-dir DIR    sync: that host's checkout directory (default: /home/redbot).
   --dry-run         Print what would be done and change nothing.
+  --commit          uplift: commit the changed files in each repository (does not push).
+  --allow-other-changes
+                    uplift: accept lock changes to packages other than the uplifted one.
 
 Environment: DRONEFLY_ORG, DRONEFLY_MONOREPO_SLUG, DRONEFLY_FORK_SLUG, DRONEFLY_FORK_BRANCH.
 EOF
 }
 
 DRY_RUN=0
+COMMIT=0
+ALLOW_OTHER_CHANGES=0
 NO_HOOKS=0
 NO_VSCODE=0
 TARGET_PYTHON=""
@@ -127,12 +139,13 @@ while [ $# -gt 0 ]; do
         continue
     fi
     case "$1" in
-        init|update|status|sync|test|lint|check|run|cli|miner|shell)
+        init|update|status|sync|test|lint|check|run|cli|miner|shell|uplift)
             if [ -n "$COMMAND" ]; then
                 case "$COMMAND" in
                     # `test cli` / `lint cli` name the dronefly-cli checkout, not a
-                    # second command.
-                    test|lint) POSITIONAL+=("$1"); shift; continue ;;
+                    # second command; `uplift` takes a package and a version, not a
+                    # command.
+                    test|lint|uplift) POSITIONAL+=("$1"); shift; continue ;;
                 esac
                 die "two commands given: $COMMAND and $1"
             fi
@@ -173,12 +186,14 @@ while [ $# -gt 0 ]; do
         --no-hooks) NO_HOOKS=1 ;;
         --no-vscode) NO_VSCODE=1 ;;
         --dry-run) DRY_RUN=1 ;;
+        --commit) COMMIT=1 ;;
+        --allow-other-changes) ALLOW_OTHER_CHANGES=1 ;;
         -*)
             die "unknown option: $1 (try '$PROG help')"
             ;;
         *)
             case "$COMMAND" in
-                test|lint) POSITIONAL+=("$1") ;;
+                test|lint|uplift) POSITIONAL+=("$1") ;;
                 *) die "unknown option: $1 (try '$PROG help')" ;;
             esac
             ;;
@@ -682,6 +697,18 @@ cmd_check() {
     [ "$DRY_RUN" -eq 1 ] || say "check    : all clean"
 }
 
+cmd_uplift() {
+    have uv || die "uv is not installed"
+    [ "${#POSITIONAL[@]}" -eq 2 ] || die "uplift needs a package and a version: $PROG uplift PACKAGE VERSION"
+    local script="$DRONEFLY_DIR/scripts/raise_floor.py"
+    [ -f "$script" ] || die "no uplift script at $script"
+    local args=(--monorepo "$MONOREPO_DIR")
+    [ "$DRY_RUN" -eq 1 ] && args+=(--dry-run)
+    [ "$ALLOW_OTHER_CHANGES" -eq 1 ] && args+=(--allow-other-changes)
+    [ "$COMMIT" -eq 1 ] && args+=(--commit)
+    ( cd "$MONOREPO_DIR" && uv run --project "$MONOREPO_DIR" python "$script" "${args[@]}" "${POSITIONAL[@]}" )
+}
+
 cmd_run() {
     have uv || die "uv is not installed"
     [ "${#POSITIONAL[@]}" -ge 2 ] || die "run needs a repository and a command: $PROG run REPO CMD [ARGS...]"
@@ -746,6 +773,7 @@ case "$COMMAND" in
     test) cmd_test ;;
     lint) cmd_lint ;;
     check) cmd_check ;;
+    uplift) cmd_uplift ;;
     run) cmd_run ;;
     cli) cmd_cli ;;
     miner) cmd_miner ;;

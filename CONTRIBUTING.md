@@ -39,6 +39,7 @@ From a clone of this repository (`dronefly`):
 ./setup.sh update          # fast-forward every checkout, re-sync the venv
 ./setup.sh test            # run every test suite (or name repos: test core discord)
 ./setup.sh check           # uv lock --check in every repo + dependency-health checks
+./setup.sh uplift PKG VER  # raise a dependency floor across the workspace (try --dry-run)
 ./setup.sh lint            # pre-commit run --all-files in the code checkouts
 ./setup.sh cli             # the Dronefly CLI (no arguments: the (=) prompt)
 ./setup.sh miner           # the Dronefly miner (e.g. miner build)
@@ -65,6 +66,15 @@ suites run one repository at a time: `./setup.sh test` does that in the shared v
 or name the checkouts (`./setup.sh test core discord`). `./setup.sh run REPO CMD` runs any
 other command inside a checkout with the same virtualenv, e.g.
 `./setup.sh run core pytest -q tests/store_test.py`.
+
+Dependency floor uplifts have their own verb: `./setup.sh uplift PACKAGE VERSION` raises a
+package's `>=` floor in every pyproject that declares it (`dependencies` and
+`tool.uv.constraint-dependencies`), mirrors `BASE_DEPS` and `inatcog/info.json`, relocks the
+locks that carry the package, and verifies (`uv lock --check`, no unrelated lock changes,
+`dep_health.py divergence`). It is deliberately narrow: it refuses internal matched-set
+packages, pins and markers, caps the raise would cross, a package with no declared floor, and
+disagreeing mirrors, and rolls back if a relock or check fails. `--dry-run` prints the plan;
+`--commit` commits each changed repo.
 
 The Dronefly CLI (`dronefly-cli`) has its own verb: `./setup.sh cli` opens its interactive
 `(=)` prompt, `./setup.sh cli --help` lists its commands, and `init` / `import` / `export`

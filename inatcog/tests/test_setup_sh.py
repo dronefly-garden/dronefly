@@ -81,6 +81,7 @@ def test_help_lists_the_commands_and_options() -> None:
         "test",
         "lint",
         "check",
+        "uplift",
         "run",
         "cli",
         "miner",
@@ -88,6 +89,8 @@ def test_help_lists_the_commands_and_options() -> None:
         "--monorepo",
         "--from",
         "--dry-run",
+        "--commit",
+        "--allow-other-changes",
     ):
         assert word in result.stdout
 
@@ -235,6 +238,61 @@ def test_check_fails_when_a_member_has_no_lock(tmp_path: Path) -> None:
 
     assert result.returncode == 1
     assert "missing lock: dronefly" in result.stderr
+
+
+def test_uplift_needs_a_package_and_a_version(tmp_path: Path) -> None:
+    monorepo = _fake_workspace(tmp_path)
+
+    result = _run("--monorepo", str(monorepo), "uplift", "pyarrow")
+
+    assert result.returncode == 2
+    assert "uplift needs a package and a version" in result.stderr
+
+
+def test_uplift_runs_the_raise_floor_script(tmp_path: Path) -> None:
+    monorepo = _fake_workspace(tmp_path)
+    env, log = _recording_uv(tmp_path)
+
+    result = _run(
+        "--monorepo",
+        str(monorepo),
+        "uplift",
+        "pyarrow",
+        "26.0.1",
+        "--dry-run",
+        env=env,
+    )
+
+    assert result.returncode == 0, result.stderr
+    script = SETUP.parent / "scripts" / "raise_floor.py"
+    assert _calls(log) == [
+        (
+            str(monorepo),
+            f"run --project {monorepo} python {script} --monorepo {monorepo} "
+            "--dry-run pyarrow 26.0.1",
+        )
+    ]
+
+
+def test_uplift_passes_commit_and_allow_other_changes(tmp_path: Path) -> None:
+    monorepo = _fake_workspace(tmp_path)
+    env, log = _recording_uv(tmp_path)
+
+    result = _run(
+        "--monorepo",
+        str(monorepo),
+        "uplift",
+        "pyarrow",
+        "26.0.1",
+        "--commit",
+        "--allow-other-changes",
+        env=env,
+    )
+
+    assert result.returncode == 0, result.stderr
+    _, args = _calls(log)[0]
+    assert "--commit" in args
+    assert "--allow-other-changes" in args
 
 
 def test_lint_runs_all_files_and_skips_checkouts_without_a_hook_config(
