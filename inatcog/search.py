@@ -1,46 +1,88 @@
 """Module to search iNat site."""
 
+from dataclasses import dataclass
+from typing import Optional
+
 from dronefly.core.formatters.constants import WWW_BASE_URL
-from dronefly.core.formatters.generic import format_taxon_name, format_user_name
+from dronefly.core.formatters.generic import (
+    format_link,
+    format_taxon_name,
+    format_user_link,
+    format_user_name,
+    format_user_url,
+)
 from pyinaturalist.models import Place, Project, Taxon, User
 
 from .utils import get_home
 
 
+@dataclass(frozen=True)
+class SearchResult:
+    """A site search result, formatted for each place it is shown.
+
+    Discord renders embed descriptions as Markdown, but select option labels
+    and descriptions as plain text, so each result carries both:
+
+    - ``text``: the Discord Markdown line for the embed description.
+    - ``label``: the plain text label for the select option. No Markdown or
+      escapes: they would show literally in a select.
+    - ``description``: the plain text description for the select option (the
+      record's URL), if any.
+    """
+
+    text: str
+    label: str
+    description: Optional[str] = None
+
+
 def get_place(result):
     """Get place result."""
     place = Place.from_json(result.get("record"))
-    return f":round_pushpin: [{place.display_name}]({place.url})"
+    return SearchResult(
+        text=f":round_pushpin: {format_link(place.display_name, place.url)}",
+        label=place.display_name,
+        description=place.url,
+    )
 
 
 def get_project(result):
     """Get project result."""
     project = Project.from_json(result.get("record"))
-    return f":briefcase: [{project.title}]({WWW_BASE_URL}/projects/{project.id})"
+    url = f"{WWW_BASE_URL}/projects/{project.id}"
+    return SearchResult(
+        text=f":briefcase: {format_link(project.title, url)}",
+        label=project.title,
+        description=url,
+    )
 
 
 def get_user(result):
     """Get user result."""
     user = User.from_json(result.get("record"))
-    return f":bust_in_silhouette: {format_user_name(user)}"
+    return SearchResult(
+        text=f":bust_in_silhouette: {format_user_link(user)}",
+        label=format_user_name(user, with_escapes=False),
+        description=format_user_url(user),
+    )
+
+
+def _format_taxon_result(taxon: Taxon):
+    url = f"{WWW_BASE_URL}/taxa/{taxon.id}"
+    return SearchResult(
+        text=f":green_circle: [{format_taxon_name(taxon, with_term=True)}]({url})",
+        label=format_taxon_name(taxon, with_term=True, with_italics=False),
+        description=url,
+    )
 
 
 def get_taxon(result):
     """Get taxon result (v1/search)."""
-    taxon = Taxon.from_json(result.get("record"))
-    return (
-        f":green_circle: [{format_taxon_name(taxon, with_term=True)}]"
-        f"({WWW_BASE_URL}/taxa/{taxon.id})"
-    )
+    return _format_taxon_result(Taxon.from_json(result.get("record")))
 
 
 def get_taxon2(result):
     """Get taxon result (/v1/taxa)."""
-    taxon = Taxon.from_json(result)
-    return (
-        f":green_circle: [{format_taxon_name(taxon, with_term=True)}]"
-        f"({WWW_BASE_URL}/taxa/{taxon.id})"
-    )
+    return _format_taxon_result(Taxon.from_json(result))
 
 
 # pylint: disable=invalid-name

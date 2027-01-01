@@ -25,15 +25,30 @@ from ..embeds.common import apologize
 from ..embeds.inat import INatEmbeds
 from ..interfaces import MixinMeta
 from ..menus.generic import SearchMenu
+from ..search import SearchResult
 from ..utils import use_client
+
+
+def make_search_option(result: SearchResult, index: int) -> discord.SelectOption:
+    """Make a select option for a search result.
+
+    Discord renders select option labels and descriptions as plain text, so
+    only the plain label and description of the result are used here; its
+    Markdown-formatted text is for the embed only.
+    """
+    label = result.label[:100] or f"Result {index + 1}"
+    kwargs = {"label": label, "value": str(index)}
+    if result.description:
+        kwargs["description"] = result.description[:100]
+    return discord.SelectOption(**kwargs)
 
 
 class CommandsSearch(INatEmbeds, MixinMeta):
     """Mixin providing search command group."""
 
     async def _search(self, ctx, query: Union[Query, str], keyword: Optional[str]):
-        async def _display_selected(ctx, result):
-            mat = re.search(PAT_TAXON_LINK, result)
+        async def _display_selected(ctx, result: SearchResult):
+            mat = re.search(PAT_TAXON_LINK, result.text)
             if mat:
                 query = await NaturalQueryConverter.convert(ctx, mat["taxon_id"])
                 try:
@@ -43,7 +58,7 @@ class CommandsSearch(INatEmbeds, MixinMeta):
                     return
                 await self._start_taxon_menu(ctx, query_response)
                 return
-            mat = re.search(PAT_USER_LINK, result)
+            mat = re.search(PAT_USER_LINK, result.text)
             if mat:
                 url = f"{WWW_BASE_URL}/people/{mat['user_id'] or mat['login']}"
                 interaction = getattr(ctx, "interaction", None)
@@ -52,11 +67,11 @@ class CommandsSearch(INatEmbeds, MixinMeta):
                 else:
                     await ctx.send(url)
                 return
-            mat = re.search(PAT_PROJECT_LINK, result)
+            mat = re.search(PAT_PROJECT_LINK, result.text)
             if mat:
                 await self.bot.get_command("project")(ctx, query=mat["project_id"])
                 return
-            mat = re.search(PAT_PLACE_LINK, result)
+            mat = re.search(PAT_PLACE_LINK, result.text)
             if mat:
                 await self.bot.get_command("place")(ctx, query=mat["place_id"])
 
@@ -110,26 +125,11 @@ class CommandsSearch(INatEmbeds, MixinMeta):
             per_embed_page = 10
             return (total_results, results, thumbnails, per_api_page, per_embed_page)
 
-        def make_search_option(result, index):
-            text = re.sub(r"^:[A-Za-z0-9_]+:\s*", "", result)
-            match = re.match(r"\[(?P<label>[^\]]+)\]\((?P<url>[^)]+)\)", text)
-            if match:
-                label = match.group("label")
-                description = match.group("url")
-            else:
-                label = text
-                description = None
-            label = label[:100] or f"Result {index + 1}"
-            kwargs = {"label": label, "value": str(index)}
-            if description:
-                kwargs["description"] = description[:100]
-            return discord.SelectOption(**kwargs)
-
         def format_embeds(results, total_results, per_api_page, per_embed_page):
             groups = [
                 list(filter(None, group)) for group in grouper(results, per_embed_page)
             ]
-            pages = ["\n".join(group) for group in groups]
+            pages = ["\n".join(result.text for result in group) for group in groups]
 
             pages_len = len(pages)  # Causes enumeration (works against lazy load).
             if len(results) < total_results:
