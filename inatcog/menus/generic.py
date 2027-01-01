@@ -14,6 +14,12 @@ from dronefly.discord.menus import (
     StopButton,
 )
 
+# Custom ids of this module's menu items, registered with the inactive-menu
+# fallback views so a SearchMenu left over from before a restart answers
+# instead of timing out unacknowledged in the client.
+SEARCH_MENU_BUTTON_CUSTOM_IDS = frozenset({"show_result"})
+SEARCH_MENU_SELECT_CUSTOM_IDS = frozenset({"search_result"})
+
 
 class EmbedSource(list[discord.Embed]):
     def __init__(self, iterable=()):

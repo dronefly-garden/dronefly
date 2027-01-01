@@ -10,6 +10,7 @@ import inflect
 from redbot.core import commands, Config, data_manager
 
 from dronefly.core.permissions import ROLE_SETTINGS
+from dronefly.discord.menus import add_inactive_menu_views
 from dronefly.miner import DB_PATH
 
 from .api import INatAPI
@@ -32,6 +33,10 @@ from .projects import INatProjectTable
 from .query import INatQuery
 from .listeners import Listeners
 from .menu_sessions import MenuSessions, restore_menu_sessions
+from .menus.generic import (
+    SEARCH_MENU_BUTTON_CUSTOM_IDS,
+    SEARCH_MENU_SELECT_CUSTOM_IDS,
+)
 from .search import INatSiteSearch
 from .taxa import TaxonAutocompleteManager
 from .taxon_query import INatTaxonQuery
@@ -215,6 +220,11 @@ class INatCog(
                 exc_info=True,
             )
         finally:
+            add_inactive_menu_views(
+                self.bot,
+                extra_button_ids=SEARCH_MENU_BUTTON_CUSTOM_IDS,
+                extra_select_ids=SEARCH_MENU_SELECT_CUSTOM_IDS,
+            )
             await restore_menu_sessions(self)
             self._ready_event.set()
 

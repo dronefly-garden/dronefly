@@ -7,7 +7,16 @@ from unittest.mock import AsyncMock
 import discord
 import pytest
 
+from dronefly.discord.menus import (
+    MENU_BUTTON_CUSTOM_IDS,
+    MENU_SELECT_CUSTOM_IDS,
+    InactiveMenuButton,
+    InactiveMenuSelect,
+    add_inactive_menu_views,
+)
 from inatcog.menus.generic import (
+    SEARCH_MENU_BUTTON_CUSTOM_IDS,
+    SEARCH_MENU_SELECT_CUSTOM_IDS,
     EmbedListMenu,
     EmbedListSource,
     EmbedMenu,
@@ -175,6 +184,50 @@ async def test_search_menu_start_includes_paging_buttons_for_multiple_pages():
         "stop",
         "search_result",
     ]
+
+
+def test_inactive_menu_views_cover_search_menu_items():
+    # The SearchMenu items are registered with the inactive-menu fallback
+    # views, so a SearchMenu left over from before a restart answers a press
+    # instead of timing out unacknowledged in the client.
+    menu, _ = make_search_menu()
+    assert menu.show_button.custom_id == "show_result"
+    assert menu.result_select.custom_id == "search_result"
+    assert SEARCH_MENU_BUTTON_CUSTOM_IDS == {menu.show_button.custom_id}
+    assert SEARCH_MENU_SELECT_CUSTOM_IDS == {menu.result_select.custom_id}
+
+
+def test_inactive_menu_views_registered_once_for_bot():
+    class FakeBot:
+        def __init__(self):
+            self.views = []
+
+        def add_view(self, view):
+            self.views.append(view)
+
+    bot = FakeBot()
+    kwargs = {
+        "extra_button_ids": SEARCH_MENU_BUTTON_CUSTOM_IDS,
+        "extra_select_ids": SEARCH_MENU_SELECT_CUSTOM_IDS,
+    }
+    views = add_inactive_menu_views(bot, **kwargs)
+    assert bot.views == views
+    items = {view.children[0].custom_id: view.children[0] for view in views}
+    assert isinstance(items["show_result"], InactiveMenuButton)
+    assert isinstance(items["search_result"], InactiveMenuSelect)
+    assert isinstance(items["select_taxon"], InactiveMenuSelect)
+    assert isinstance(items["stop"], InactiveMenuButton)
+    assert all(view.is_persistent() for view in views)
+    assert set(items) == (
+        MENU_BUTTON_CUSTOM_IDS
+        | MENU_SELECT_CUSTOM_IDS
+        | SEARCH_MENU_BUTTON_CUSTOM_IDS
+        | SEARCH_MENU_SELECT_CUSTOM_IDS
+    )
+
+    # Registering again (e.g. after a cog reload) reuses the same views.
+    assert add_inactive_menu_views(bot, **kwargs) == views
+    assert len(bot.views) == len(views)
 
 
 def test_no_reaction_menu_machinery_remains_in_inatcog():
