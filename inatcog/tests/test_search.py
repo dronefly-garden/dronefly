@@ -44,11 +44,22 @@ def test_taxon_option_label_is_plain_text():
     assert result.description == f"{WWW_BASE_URL}/taxa/4"
 
 
-def test_ranked_taxon_option_label_is_plain_text():
+def test_ranked_taxon_option_label_keeps_rank():
     result = get_taxon({"record": CLASS_TAXON})
-    # The rank prefix is part of the italic formatting, so the plain label
-    # matches autocomplete choices: no rank, no asterisks.
-    assert result.label == "Aves (Birds)"
+    assert result.label == "Class Aves (Birds)"
+
+
+def test_same_name_taxa_at_different_ranks_have_distinct_option_labels():
+    genus = {
+        "id": 10,
+        "name": "Taraxacum",
+        "rank": "genus",
+        "is_active": True,
+        "preferred_common_name": "Dandelions",
+    }
+    section = dict(genus, id=11, rank="section")
+    assert get_taxon({"record": genus}).label == "Genus Taraxacum (Dandelions)"
+    assert get_taxon({"record": section}).label == "Section Taraxacum (Dandelions)"
 
 
 def test_inactive_taxon_option_label_is_plain_text():
