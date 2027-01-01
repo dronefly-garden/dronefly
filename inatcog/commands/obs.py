@@ -802,7 +802,7 @@ class CommandsObs(INatEmbeds, MixinMeta):
 
         mat = re.search(PAT_TAXON_LINK, query)
         if mat:
-            await self.bot.get_command("taxon")(ctx, query=mat["taxon_id"])
+            await self.bot.get_command("taxon")(ctx, taxon=mat["taxon_id"])
             return
 
         mat = re.search(PAT_USER_LINK, query)
