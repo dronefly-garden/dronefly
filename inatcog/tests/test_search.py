@@ -38,10 +38,9 @@ def test_taxon_option_label_is_plain_text():
     result = get_result({"type": "Taxon", "record": SPECIES_TAXON})
     assert result.label == "Corvus corax (Common Raven)"
     assert "*" not in result.label
-    # The embed link text is plain too: Markdown inside a masked link shows
-    # literally in Discord.
+    # The embed line keeps the italics inside the link text.
     assert result.text == (
-        f":green_circle: [Corvus corax (Common Raven)]({WWW_BASE_URL}/taxa/4)"
+        f":green_circle: [*Corvus corax* (Common Raven)]({WWW_BASE_URL}/taxa/4)"
     )
     assert result.description == f"{WWW_BASE_URL}/taxa/4"
 
@@ -86,7 +85,8 @@ def test_user_option_label_is_plain_text():
     assert result.label == "John Doe (john_doe)"
     assert "\\" not in result.label
     assert result.text == (
-        ":bust_in_silhouette: [John Doe (john_doe)]" f"({WWW_BASE_URL}/people/john_doe)"
+        ":bust_in_silhouette: [John Doe (john\\_doe)]"
+        f"({WWW_BASE_URL}/people/john_doe)"
     )
     assert result.description == f"{WWW_BASE_URL}/people/john_doe"
 
@@ -117,7 +117,7 @@ def test_project_option_label_and_text():
     assert result.description == f"{WWW_BASE_URL}/projects/7"
 
 
-def test_result_texts_contain_no_markdown_italics_or_escapes():
+def test_result_labels_are_plain_text():
     results = [
         get_result({"type": "Taxon", "record": SPECIES_TAXON}),
         get_result(
@@ -127,14 +127,24 @@ def test_result_texts_contain_no_markdown_italics_or_escapes():
             }
         ),
         get_result(
-            {"type": "Place", "record": {"id": 5, "display_name": "Some Place, CA"}}
+            {"type": "Place", "record": {"id": 5, "display_name": "Some_Place, CA"}}
         ),
-        get_result({"type": "Project", "record": {"id": 7, "title": "Some Project"}}),
+        get_result({"type": "Project", "record": {"id": 7, "title": "Some_Project"}}),
     ]
     for result in results:
-        assert "*" not in result.text
-        assert "\\" not in result.text
-        assert result.label in result.text
+        assert "*" not in result.label
+        assert "\\" not in result.label
+
+
+def test_result_texts_escape_data_before_markup():
+    place = get_place({"record": {"id": 5, "display_name": "Some_Place, CA"}})
+    assert place.text == (
+        f":round_pushpin: [Some\\_Place, CA]({WWW_BASE_URL}/places/5)"
+    )
+    assert place.label == "Some_Place, CA"
+    project = get_project({"record": {"id": 7, "title": "Some_Project"}})
+    assert project.text == (f":briefcase: [Some\\_Project]({WWW_BASE_URL}/projects/7)")
+    assert project.label == "Some_Project"
 
 
 def test_make_search_option_uses_plain_label_and_description():
