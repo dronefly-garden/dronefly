@@ -9,6 +9,7 @@ from typing import Optional, Union
 import discord
 from discord.ext.commands import MemberConverter as DiscordMemberConverter, CommandError
 from dronefly.core.formatters import (
+    escape_markdown,
     format_user_name,
     format_user_url,
 )
@@ -293,7 +294,8 @@ class CommandsUser(INatEmbeds, MixinMeta):
         await config.known_in.set(known_in)
 
         await ctx.send(
-            f"{discord_user.display_name} is added as {format_user_name(user)}."
+            f"{escape_markdown(discord_user.display_name)} is added as "
+            f"{format_user_name(user)}."
         )
 
     @staticmethod
@@ -587,7 +589,8 @@ class CommandsUser(INatEmbeds, MixinMeta):
                     home = await self.place_table.get_place(ctx.guild, value)
                     await config.home.set(home.id)
                     await ctx.send(
-                        f"{bot} will use {home.display_name} as your home place."
+                        f"{bot} will use {escape_markdown(home.display_name)} "
+                        "as your home place."
                     )
                 except LookupError as err:
                     await ctx.send(err)

@@ -76,7 +76,9 @@ def _format_taxon_result(taxon: Taxon):
     url = f"{WWW_BASE_URL}/taxa/{taxon.id}"
     return SearchResult(
         text=f":green_circle: [{format_taxon_name(taxon, with_term=True)}]({url})",
-        label=format_taxon_name(taxon, with_term=True, with_italics=False),
+        label=format_taxon_name(
+            taxon, with_term=True, with_italics=False, with_escapes=False
+        ),
         description=url,
     )
 

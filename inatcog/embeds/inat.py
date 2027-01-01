@@ -13,6 +13,7 @@ from discord import DMChannel, File
 from dronefly.core.constants import RANK_LEVELS
 from dronefly.core.formatters.constants import WWW_BASE_URL
 from dronefly.core.formatters.generic import (
+    escape_markdown,
     format_taxon_name,
     ObservationFormatter,
     QualifiedTaxonFormatter,
@@ -730,8 +731,8 @@ class INatEmbeds(MixinMeta):
                 embed.url = url
                 embed.description = (
                     f"[Observation]({obs.uri}) "
-                    f"of [{obs.taxon.name}]({obs.taxon.url}) "
-                    f"by [{obs.user.login}]({obs.user.url})"
+                    f"of [{escape_markdown(obs.taxon.name)}]({obs.taxon.url}) "
+                    f"by [{escape_markdown(obs.user.login)}]({obs.user.url})"
                 )
             else:
                 lang = await get_lang(ctx)
@@ -981,7 +982,9 @@ class INatEmbeds(MixinMeta):
     async def make_stats_embed(self, member, user, project):
         """Make an embed for user showing stats for a project."""
         embed = make_embed(
-            title=project.title, url=project.url, description=member.mention
+            title=escape_markdown(project.title),
+            url=project.url,
+            description=member.mention,
         )
         project_id = project.id
         obs_count, obs_rank = await self.get_user_project_stats(project_id, user)

@@ -6,6 +6,7 @@ import re
 from redbot.core import checks, commands
 
 from dronefly.core.formatters.constants import WWW_BASE_URL
+from dronefly.core.formatters.generic import escape_markdown
 from dronefly.discord.embeds import make_embed
 
 from ..checks import _can_manage, can_manage_places
@@ -34,7 +35,7 @@ class CommandsPlace(INatEmbeds, MixinMeta):
         """
         try:
             place = await self.place_table.get_place(ctx.guild, query, ctx.author)
-            embed = make_embed(title=place.display_name, url=place.url)
+            embed = make_embed(title=escape_markdown(place.display_name), url=place.url)
             embed.add_field(name="Place number", value=place.id)
             guild = ctx.guild or await get_home_server(self, ctx.author)
             if guild:
@@ -147,7 +148,10 @@ class CommandsPlace(INatEmbeds, MixinMeta):
             if place_id in self.api.places_cache:
                 try:
                     place = await self.place_table.get_place(guild, place_id)
-                    place_str = f"{abbrev}: [{place.display_name}]({place.url})"
+                    place_str = (
+                        f"{abbrev}: "
+                        f"[{escape_markdown(place.display_name)}]({place.url})"
+                    )
                     place_str_text = f"{abbrev} {place.display_name}"
                 except LookupError as err:
                     # Shouldn't ever happen. The cache should've been filled with

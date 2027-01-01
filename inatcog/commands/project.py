@@ -5,6 +5,7 @@ import re
 
 import html2markdown
 from dronefly.core.formatters.constants import WWW_BASE_URL
+from dronefly.core.formatters.generic import escape_markdown
 from dronefly.discord.embeds import make_embed, MAX_EMBED_DESCRIPTION_LEN
 from inatcog.menus.generic import EmbedListMenu, EmbedListSource
 from redbot.core import checks, commands
@@ -37,7 +38,7 @@ class CommandsProject(INatEmbeds, MixinMeta):
         try:
             project = await self.project_table.get_project(ctx.guild, query, ctx.author)
             embed = make_embed(
-                title=project.title,
+                title=escape_markdown(project.title),
                 url=project.url,
                 description=html2markdown.convert(
                     " " + project.description[:MAX_EMBED_DESCRIPTION_LEN]
@@ -163,7 +164,10 @@ class CommandsProject(INatEmbeds, MixinMeta):
                     project = await self.project_table.get_project(
                         guild, proj_id, ctx.author
                     )
-                    proj_str = f"{abbrev}: [{project.title}]({project.url})"
+                    proj_str = (
+                        f"{abbrev}: "
+                        f"[{escape_markdown(project.title)}]({project.url})"
+                    )
                     proj_str_text = f"{abbrev} {project.title}"
                 except LookupError as err:
                     # Shouldn't ever happen. The cache should've been filled with

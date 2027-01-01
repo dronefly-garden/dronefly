@@ -93,7 +93,9 @@ async def discord_taxon_autocomplete(
         if taxa:
             return [
                 app_commands.Choice(
-                    name=format_taxon_name(taxon, with_term=True, with_italics=False),
+                    name=format_taxon_name(
+                        taxon, with_term=True, with_italics=False, with_escapes=False
+                    ),
                     value=f"id:{taxon.id or taxon.uuid}",
                 )
                 for taxon in taxa[:10]

@@ -4,7 +4,7 @@ from typing import Optional
 import urllib.parse
 
 from dronefly.core.formatters.constants import WWW_BASE_URL
-from dronefly.core.formatters.generic import format_taxon_name
+from dronefly.core.formatters.generic import escape_markdown, format_taxon_name
 from dronefly.discord.embeds import make_embed
 from redbot.core import checks, commands
 from redbot.core.commands import BadArgument
@@ -81,17 +81,22 @@ class CommandsMap(INatEmbeds, MixinMeta):
             else:
                 query_title = "Map of observations"
             if query_response.user:
-                query_title += f" by {query_response.user.login}"
+                query_title += f" by {escape_markdown(query_response.user.login)}"
             if query_response.unobserved_by:
-                query_title += f" unobserved by {query_response.unobserved_by.login}"
+                login = escape_markdown(query_response.unobserved_by.login)
+                query_title += f" unobserved by {login}"
             if query_response.id_by:
-                query_title += f" identified by {query_response.id_by.login}"
+                login = escape_markdown(query_response.id_by.login)
+                query_title += f" identified by {login}"
             if query_response.except_by:
-                query_title += f" except by {query_response.except_by.login}"
+                login = escape_markdown(query_response.except_by.login)
+                query_title += f" except by {login}"
             if query_response.project:
-                query_title += f" in {query_response.project.title}"
+                query_title += f" in {escape_markdown(query_response.project.title)}"
             if query_response.place:
-                query_title += f" from {query_response.place.display_name}"
+                query_title += (
+                    f" from {escape_markdown(query_response.place.display_name)}"
+                )
         except (BadArgument, LookupError) as err:
             await apologize(ctx, err.args[0])
             return
