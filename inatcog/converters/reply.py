@@ -128,7 +128,14 @@ class TaxonReplyConverter:
                 msg = await ctx.channel.fetch_message(ref.message_id)
             return await get_query_from_msg(msg, query_str)
 
-        ref = ctx.message.reference
+        # A reply reference belongs to a message-based command invocation.
+        # An interaction is an invocation of its own: a menu button re-invokes a
+        # command with a copy of the original message's context (which may
+        # itself have been a reply, e.g. `taxon list` chained off a display),
+        # and a message context menu's message is the message acted on (which
+        # may also be a reply). In both cases the reply is not the user's
+        # intent, so only the interaction's own arguments are used.
+        ref = None if ctx.interaction else ctx.message.reference
         query_str = ""
         if ref:
             query_str = await get_query_from_ref_msg(ref, argument)
