@@ -38,8 +38,10 @@ def test_taxon_option_label_is_plain_text():
     result = get_result({"type": "Taxon", "record": SPECIES_TAXON})
     assert result.label == "Corvus corax (Common Raven)"
     assert "*" not in result.label
+    # The embed link text is plain too: Markdown inside a masked link shows
+    # literally in Discord.
     assert result.text == (
-        f":green_circle: [*Corvus corax* (Common Raven)]({WWW_BASE_URL}/taxa/4)"
+        f":green_circle: [Corvus corax (Common Raven)]({WWW_BASE_URL}/taxa/4)"
     )
     assert result.description == f"{WWW_BASE_URL}/taxa/4"
 
@@ -84,8 +86,7 @@ def test_user_option_label_is_plain_text():
     assert result.label == "John Doe (john_doe)"
     assert "\\" not in result.label
     assert result.text == (
-        ":bust_in_silhouette: [John Doe (john\\_doe)]"
-        f"({WWW_BASE_URL}/people/john_doe)"
+        ":bust_in_silhouette: [John Doe (john_doe)]" f"({WWW_BASE_URL}/people/john_doe)"
     )
     assert result.description == f"{WWW_BASE_URL}/people/john_doe"
 
@@ -114,6 +115,26 @@ def test_project_option_label_and_text():
     assert result.label == "Some Project"
     assert result.text == (f":briefcase: [Some Project]({WWW_BASE_URL}/projects/7)")
     assert result.description == f"{WWW_BASE_URL}/projects/7"
+
+
+def test_result_texts_contain_no_markdown_italics_or_escapes():
+    results = [
+        get_result({"type": "Taxon", "record": SPECIES_TAXON}),
+        get_result(
+            {
+                "type": "User",
+                "record": {"id": 1, "login": "john_doe", "name": "John Doe"},
+            }
+        ),
+        get_result(
+            {"type": "Place", "record": {"id": 5, "display_name": "Some Place, CA"}}
+        ),
+        get_result({"type": "Project", "record": {"id": 7, "title": "Some Project"}}),
+    ]
+    for result in results:
+        assert "*" not in result.text
+        assert "\\" not in result.text
+        assert result.label in result.text
 
 
 def test_make_search_option_uses_plain_label_and_description():

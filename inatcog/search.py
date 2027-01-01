@@ -7,7 +7,6 @@ from dronefly.core.formatters.constants import WWW_BASE_URL
 from dronefly.core.formatters.generic import (
     format_link,
     format_taxon_name,
-    format_user_link,
     format_user_name,
     format_user_url,
 )
@@ -21,11 +20,13 @@ class SearchResult:
     """A site search result, formatted for each place it is shown.
 
     Discord renders embed descriptions as Markdown, but select option labels
-    and descriptions as plain text, so each result carries both:
+    and descriptions as plain text; and it shows Markdown literally inside the
+    text of a masked link (``[text](url)``). So each result carries:
 
-    - ``text``: the Discord Markdown line for the embed description.
-    - ``label``: the plain text label for the select option. No Markdown or
-      escapes: they would show literally in a select.
+    - ``text``: the embed description line. When it is a link, its label is
+      the plain ``label``: italics or backslash escapes inside the link text
+      would show literally in Discord.
+    - ``label``: the plain text label for the select option.
     - ``description``: the plain text description for the select option (the
       record's URL), if any.
     """
@@ -35,43 +36,44 @@ class SearchResult:
     description: Optional[str] = None
 
 
+def _format_link_result(emoji: str, label: str, url: str):
+    """Format a result as an embed link line and its plain select option."""
+    return SearchResult(
+        text=f"{emoji} {format_link(label, url)}",
+        label=label,
+        description=url,
+    )
+
+
 def get_place(result):
     """Get place result."""
     place = Place.from_json(result.get("record"))
-    return SearchResult(
-        text=f":round_pushpin: {format_link(place.display_name, place.url)}",
-        label=place.display_name,
-        description=place.url,
-    )
+    return _format_link_result(":round_pushpin:", place.display_name, place.url)
 
 
 def get_project(result):
     """Get project result."""
     project = Project.from_json(result.get("record"))
-    url = f"{WWW_BASE_URL}/projects/{project.id}"
-    return SearchResult(
-        text=f":briefcase: {format_link(project.title, url)}",
-        label=project.title,
-        description=url,
+    return _format_link_result(
+        ":briefcase:", project.title, f"{WWW_BASE_URL}/projects/{project.id}"
     )
 
 
 def get_user(result):
     """Get user result."""
     user = User.from_json(result.get("record"))
-    return SearchResult(
-        text=f":bust_in_silhouette: {format_user_link(user)}",
-        label=format_user_name(user, with_escapes=False),
-        description=format_user_url(user),
+    return _format_link_result(
+        ":bust_in_silhouette:",
+        format_user_name(user, with_escapes=False),
+        format_user_url(user),
     )
 
 
 def _format_taxon_result(taxon: Taxon):
-    url = f"{WWW_BASE_URL}/taxa/{taxon.id}"
-    return SearchResult(
-        text=f":green_circle: [{format_taxon_name(taxon, with_term=True)}]({url})",
-        label=format_taxon_name(taxon, with_term=True, with_italics=False),
-        description=url,
+    return _format_link_result(
+        ":green_circle:",
+        format_taxon_name(taxon, with_term=True, with_italics=False),
+        f"{WWW_BASE_URL}/taxa/{taxon.id}",
     )
 
 
