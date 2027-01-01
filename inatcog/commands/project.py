@@ -164,10 +164,7 @@ class CommandsProject(INatEmbeds, MixinMeta):
                     project = await self.project_table.get_project(
                         guild, proj_id, ctx.author
                     )
-                    proj_str = (
-                        f"{abbrev}: "
-                        f"[{escape_markdown(project.title)}]({project.url})"
-                    )
+                    proj_str = f"{abbrev}: [{project.title}]({project.url})"
                     proj_str_text = f"{abbrev} {project.title}"
                 except LookupError as err:
                     # Shouldn't ever happen. The cache should've been filled with

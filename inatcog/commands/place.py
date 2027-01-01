@@ -148,10 +148,7 @@ class CommandsPlace(INatEmbeds, MixinMeta):
             if place_id in self.api.places_cache:
                 try:
                     place = await self.place_table.get_place(guild, place_id)
-                    place_str = (
-                        f"{abbrev}: "
-                        f"[{escape_markdown(place.display_name)}]({place.url})"
-                    )
+                    place_str = f"{abbrev}: [{place.display_name}]({place.url})"
                     place_str_text = f"{abbrev} {place.display_name}"
                 except LookupError as err:
                     # Shouldn't ever happen. The cache should've been filled with

@@ -38,9 +38,9 @@ def test_taxon_option_label_is_plain_text():
     result = get_result({"type": "Taxon", "record": SPECIES_TAXON})
     assert result.label == "Corvus corax (Common Raven)"
     assert "*" not in result.label
-    # The embed line keeps the italics inside the link text.
+    # Embeds render masked-link text literally, so the link label is plain.
     assert result.text == (
-        f":green_circle: [*Corvus corax* (Common Raven)]({WWW_BASE_URL}/taxa/4)"
+        f":green_circle: [Corvus corax (Common Raven)]({WWW_BASE_URL}/taxa/4)"
     )
     assert result.description == f"{WWW_BASE_URL}/taxa/4"
 
@@ -85,8 +85,7 @@ def test_user_option_label_is_plain_text():
     assert result.label == "John Doe (john_doe)"
     assert "\\" not in result.label
     assert result.text == (
-        ":bust_in_silhouette: [John Doe (john\\_doe)]"
-        f"({WWW_BASE_URL}/people/john_doe)"
+        ":bust_in_silhouette: [John Doe (john_doe)]" f"({WWW_BASE_URL}/people/john_doe)"
     )
     assert result.description == f"{WWW_BASE_URL}/people/john_doe"
 
@@ -136,15 +135,16 @@ def test_result_labels_are_plain_text():
         assert "\\" not in result.label
 
 
-def test_result_texts_escape_data_before_markup():
+def test_result_link_texts_are_plain():
     place = get_place({"record": {"id": 5, "display_name": "Some_Place, CA"}})
-    assert place.text == (
-        f":round_pushpin: [Some\\_Place, CA]({WWW_BASE_URL}/places/5)"
-    )
+    assert place.text == (f":round_pushpin: [Some_Place, CA]({WWW_BASE_URL}/places/5)")
     assert place.label == "Some_Place, CA"
     project = get_project({"record": {"id": 7, "title": "Some_Project"}})
-    assert project.text == (f":briefcase: [Some\\_Project]({WWW_BASE_URL}/projects/7)")
+    assert project.text == (f":briefcase: [Some_Project]({WWW_BASE_URL}/projects/7)")
     assert project.label == "Some_Project"
+    for result in (place, project):
+        assert "\\" not in result.text
+        assert "*" not in result.text
 
 
 def test_make_search_option_uses_plain_label_and_description():

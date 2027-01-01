@@ -731,8 +731,8 @@ class INatEmbeds(MixinMeta):
                 embed.url = url
                 embed.description = (
                     f"[Observation]({obs.uri}) "
-                    f"of [{escape_markdown(obs.taxon.name)}]({obs.taxon.url}) "
-                    f"by [{escape_markdown(obs.user.login)}]({obs.user.url})"
+                    f"of [{obs.taxon.name}]({obs.taxon.url}) "
+                    f"by [{obs.user.login}]({obs.user.url})"
                 )
             else:
                 lang = await get_lang(ctx)
