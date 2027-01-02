@@ -15,7 +15,7 @@ from dronefly.core.formatters.constants import WWW_BASE_URL
 from dronefly.core.formatters.generic import (
     format_taxon_name,
     format_taxon_establishment_means,
-    TaxonListFormatter,
+    TaxonListDisplay,
 )
 from dronefly.core.query import Query, QueryResponse, prepare_query_for_taxon
 from dronefly.core.query.formatters import get_query_taxon_formatter
@@ -257,7 +257,7 @@ class CommandsTaxon(INatEmbeds, MixinMeta):
                 else:
                     short_description = self.p.plural(_per_rank).capitalize()
                 order = _query.order or None
-                taxon_list_formatter = TaxonListFormatter(
+                taxon_list_formatter = TaxonListDisplay(
                     with_taxa=True,
                     short_description=short_description,
                 )

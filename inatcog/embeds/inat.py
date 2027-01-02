@@ -15,9 +15,9 @@ from dronefly.core.formatters.constants import WWW_BASE_URL
 from dronefly.core.formatters.generic import (
     escape_markdown,
     format_taxon_name,
-    ObservationFormatter,
-    QualifiedTaxonFormatter,
-    TaxonFormatter,
+    ObservationDisplay,
+    QualifiedTaxonDisplay,
+    TaxonDisplay,
 )
 from dronefly.core.utils import obs_url_from_v1
 from dronefly.core.models.project import UserProject
@@ -668,7 +668,7 @@ class INatEmbeds(MixinMeta):
                         obs.id, community=1
                     )
                 )
-        formatter = ObservationFormatter(
+        formatter = ObservationDisplay(
             obs,
             with_description=with_description,
             with_link=with_link,
@@ -834,16 +834,14 @@ class INatEmbeds(MixinMeta):
                 formatter_params["observations"] = await self.api.get_observations(
                     per_page=0, **obs_args
                 )
-            formatter = QualifiedTaxonFormatter(
-                title_query_response, **formatter_params
-            )
+            formatter = QualifiedTaxonDisplay(title_query_response, **formatter_params)
         elif isinstance(arg, Taxon):
             taxon = await ctx.inat_client.taxa.populate(arg, refresh=True)
             formatter_params["taxon"] = taxon
             user = None
             place = None
             obs_args = {"taxon_id": taxon.id}
-            formatter = TaxonFormatter(**formatter_params)
+            formatter = TaxonDisplay(**formatter_params)
         else:
             logger.error("Invalid input: %s", repr(arg))
             raise BadArgument("Invalid input.")

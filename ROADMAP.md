@@ -12,7 +12,7 @@ This builds on earlier work to separate out a `dronefly-core` layer starting in 
 
 1. **Strict Isolation:** `dronefly-core` must remain entirely ignorant of Discord, `discord.py`, and the Red Bot framework.
 2. **Domain Entities:** Use domain models to represent data, including the `Workspace` entity to abstract servers/guilds.
-3. **The UI Triad:** UI interactions follow a strict pattern: **Data Source** (State), **Formatter** (Presentation), and **View/Menu** (Interaction).
+3. **The UI Triad:** UI interactions follow a strict pattern: **Data Source** (State), **Display** (Presentation), and **View/Menu** (Interaction).
 4. **Configuration as a Service:** Configuration is abstracted behind a `SettingsProvider` accessed via `Workspace` entities, decoupling the application from specific file formats or bot-framwork configs.
 
 ---
@@ -39,7 +39,7 @@ This plan addresses problems with our efforts to migrate code out of the `Discor
 
 * **PR 1 (Core Logic):** Add the `UserCommand.execute()` method to `dronefly-core`. It fetches raw data and hydrates the `UserProfile`, augmented by the current `Workspace` data.
 * **PR 2 (CLI Update):** Update the CLI to use the new `Workspace` and `UserProfile` objects.
-* **PR 3 (Discord Formatter):** Create a stateless function in `discord` that transforms `UserProfile` into a `discord.Embed`.
+* **PR 3 (Discord Embed):** Create a stateless function in `discord` that transforms `UserProfile` into a `discord.Embed`.
 * **PR 4 (Discord Port):** Simplify the `[p]user` cog into a thin "Traffic Cop" that requests a `Workspace` from the Core and delegates formatting to the new utility.
 
 ### Phase 3: Total Decoupling

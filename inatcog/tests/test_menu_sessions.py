@@ -9,9 +9,9 @@ import pytest
 from pyinaturalist import Taxon
 
 from dronefly.core.formatters import (
-    CountFormatter,
-    CountsFormatter,
-    QualifiedTaxonFormatter,
+    CountDisplay,
+    CountsDisplay,
+    QualifiedTaxonDisplay,
 )
 from dronefly.core.menus.counts import CountsSource
 from dronefly.core.models import UserCount
@@ -150,7 +150,7 @@ def make_user_count():
 def make_taxon_source(client):
     query_response = make_query_response()
     count = make_user_count()
-    counts_formatter = CountsFormatter()
+    counts_formatter = CountsDisplay()
     counts_source = CountsSource(
         entries=[count],
         inat_client=client,
@@ -159,7 +159,7 @@ def make_taxon_source(client):
         per_page=15,
     )
     counts_formatter.source = counts_source
-    formatter = QualifiedTaxonFormatter(
+    formatter = QualifiedTaxonDisplay(
         query_response,
         DummyPaginator(),
         taxon=query_response.taxon,
@@ -174,7 +174,7 @@ def make_taxon_source(client):
 def make_count_source(client):
     query_response = make_query_response()
     count = make_user_count()
-    counts_formatter = CountsFormatter()
+    counts_formatter = CountsDisplay()
     counts_source = CountsSource(
         entries=[count],
         inat_client=client,
@@ -183,7 +183,7 @@ def make_count_source(client):
         per_page=15,
     )
     counts_formatter.source = counts_source
-    formatter = CountFormatter(
+    formatter = CountDisplay(
         query_response, counts_formatter=counts_formatter, counts_page=[count]
     )
     source = CountSource(count=count, formatter=formatter)

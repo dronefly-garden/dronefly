@@ -87,7 +87,7 @@ class CommandsUser(INatEmbeds, MixinMeta):
         *,
         user_ref: Optional[Union[str, int]] = None,
     ):
-        """Make an embed for user including user stats via UserFormatter."""
+        """Make an embed for user including user stats via UserDisplay."""
         member_event_kwargs = await workspace.member_event_profile_kwargs()
 
         discord_guild_member = None

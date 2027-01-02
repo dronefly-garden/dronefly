@@ -10,7 +10,7 @@ import urllib.parse
 from discord import app_commands, Interaction
 from dronefly.core.constants import RANK_KEYWORDS
 from dronefly.core.formatters.constants import WWW_BASE_URL
-from dronefly.core.formatters.generic import TaxonListFormatter
+from dronefly.core.formatters.generic import TaxonListDisplay
 from dronefly.core.parsers.constants import VIRTUAL_TAXA
 from dronefly.core.parsers.url import (
     PAT_OBS_LINK,
@@ -30,7 +30,7 @@ from dronefly.discord.embeds import make_embed
 from dronefly.discord.menus import (
     CountMenu,
     CountSource,
-    ObservationSearchFormatter,
+    ObservationSearchDisplay,
     ObservationSearchMenu,
     ObservationSearchSource,
     TaxonListMenu,
@@ -358,7 +358,7 @@ class CommandsObs(INatEmbeds, MixinMeta):
                         f"No observations {query_response.obs_query_description()}"
                     )
                 per_page = 4  # For eventual 4-up image view
-                formatter = ObservationSearchFormatter(
+                formatter = ObservationSearchDisplay(
                     with_links=True,
                     with_summaries=True,
                 )
@@ -581,7 +581,7 @@ class CommandsObs(INatEmbeds, MixinMeta):
                 if per_rank in RANK_EQUIVALENTS:
                     _per_rank = RANK_EQUIVALENTS[per_rank]
 
-                taxon_list_formatter = TaxonListFormatter(
+                taxon_list_formatter = TaxonListDisplay(
                     with_taxa=True,
                 )
                 source = TaxonListSource(
