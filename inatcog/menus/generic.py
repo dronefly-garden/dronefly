@@ -135,7 +135,7 @@ class EmbedListMenu(EmbedMenu):
         self.add_item(self.back_button)
         self.add_item(self.forward_button)
         self.add_item(self.stop_button)
-        embed = await self.source.get_page(self.current_page)
+        embed = await self.source.page(self.current_page)
         return await self.send_initial_message(
             ctx, embed=embed, **initial_message_params
         )
@@ -143,7 +143,7 @@ class EmbedListMenu(EmbedMenu):
     async def show_page(
         self, page_number: int, interaction: discord.Interaction, selected: int = 0
     ):
-        embed = await self.source.get_page(page_number)
+        embed = await self.source.page(page_number)
         self.current_page = page_number
         if interaction.response.is_done():
             await interaction.edit_original_response(embed=embed, view=self)
@@ -153,7 +153,7 @@ class EmbedListMenu(EmbedMenu):
     async def show_checked_page(
         self, page_number: int, interaction: discord.Interaction
     ) -> None:
-        max_pages = self.source.get_max_pages()
+        max_pages = self.source.page_count()
         try:
             if max_pages is None:
                 # If it doesn't give maximum pages, it cannot be checked
